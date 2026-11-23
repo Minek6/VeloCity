@@ -16,10 +16,39 @@ public class AddRouteStopHandler(ApplicationDbContext context)
         // Sprawdzenie wariantu trasy
         var route = await context.Routes
             .AsNoTracking()
-            .FirstOrDefaultAsync(r =>
-                r.Id == request.RouteId &&
-                r.IsActive &&
-                r.Line.IsActive, ct);
+            .FirstOrDefaultAsync(
+                r => r.Id == request.RouteId,
+                ct);
+
+        if (route is null)
+        {
+            throw new NotFoundException(
+                "Route", request.RouteId);
+        }
+
+        if (route.IsActive)
+        {
+            throw new ConflictException(
+                "Nie można dodawać przystanków do aktywnego wariantu. " +
+                "Najpierw dezaktywuj trasę.");
+        }
+
+        var hasScheduledTrips = await context.ScheduledTrips
+            .AnyAsync(st => st.RouteId == request.RouteId, ct);
+
+        var hasScheduledTimes = await context.ScheduledStopTimes
+            .AnyAsync(sst =>
+                context.RouteStops.Any(rs =>
+                    rs.Id == sst.RouteStopId &&
+                    rs.RouteId == request.RouteId),
+                ct);
+
+        if (hasScheduledTrips || hasScheduledTimes)
+        {
+            throw new ConflictException(
+                "Nie można edytować wariantu, który ma " +
+                "powiązane kursy lub rozkłady jazdy.");
+        }
 
         if (route is null)
             throw new NotFoundException("Route", request.RouteId);

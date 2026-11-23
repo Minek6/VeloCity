@@ -12,6 +12,8 @@ using VeloCity.Api.Features.Lines.DTOs;
 using VeloCity.Api.Features.Lines.Queries.GetLineDetails;
 using VeloCity.Api.Features.Lines.Queries.GetLines;
 using VeloCity.Api.Features.Lines.Commands.ActivateLine;
+using VeloCity.Api.Features.Routes.DTOs;
+using VeloCity.Api.Features.Routes.Queries.GetLineRoutes;
 using VeloCity.Api.Models;
 using VeloCity.Api.Models.Enums;
 
@@ -68,6 +70,25 @@ public class LinesController(IMediator mediator)
         if (response is null) return NotFound();
 
         return Ok(response);
+    }
+
+    // admin only, get line routes
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpGet("{id:int}/routes")]
+    [ProducesResponseType(
+        typeof(List<RouteDto>),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetLineRoutes(
+        int id,
+        CancellationToken ct)
+    {
+        var routes = await mediator.Send(
+            new GetLineRoutesQuery(id),
+            ct);
+
+        return Ok(routes);
     }
 
     // admin only, create

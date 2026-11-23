@@ -3,6 +3,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using VeloCity.Api.Features.Routes.Commands.CreateRoute;
 using VeloCity.Api.Features.Routes.Commands.AddRouteStop;
+using VeloCity.Api.Features.Routes.Commands.ActivateRoute;
+using VeloCity.Api.Features.Routes.Commands.DeactivateRoute;
+using VeloCity.Api.Features.Routes.Commands.RemoveRouteStop;
+using VeloCity.Api.Features.Routes.DTOs;
+using VeloCity.Api.Features.Routes.Queries.GetRouteDetails;
+using VeloCity.Api.Features.Routes.Commands.UpdateRouteStopSequence;
+
 using VeloCity.Api.Models.Enums;
 
 
@@ -12,6 +19,57 @@ namespace VeloCity.Api.Controllers;
 [Route("[controller]")]
 public class RoutesController(IMediator mediator) : ControllerBase
 {
+    //admin only get route details
+    //[Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(
+        typeof(RouteDetailsDto),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetRouteDetails(
+        int id,
+        CancellationToken ct)
+    {
+        var route = await mediator.Send(
+            new GetRouteDetailsQuery(id),
+            ct);
+
+        return Ok(route);
+    }
+
+    // admin only, activate route
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpPut("{id:int}/activate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ActivateRoute(
+        int id,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new ActivateRouteCommand(id), ct);
+
+        return NoContent();
+    }
+
+    // admin only, deactivate route
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpPut("{id:int}/deactivate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeactivateRoute(
+        int id,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new DeactivateRouteCommand(id), ct);
+
+        return NoContent();
+    }
+
+
+    // admin only, create route
     [HttpPost]
     //[Authorize(Roles = nameof(UserRole.Admin))]
     [ProducesResponseType(typeof(int), StatusCodes.Status201Created)]
@@ -26,7 +84,27 @@ public class RoutesController(IMediator mediator) : ControllerBase
         return StatusCode(StatusCodes.Status201Created, id);
     }
 
-    
+    //admin only, remove route stop
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpDelete("{id:int}/stops/{routeStopId:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RemoveRouteStop(
+        int id,
+        int routeStopId,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new RemoveRouteStopCommand(
+                id,
+                routeStopId),
+            ct);
+
+        return NoContent();
+    }
+
+    //admin only add route stop
     [HttpPost("{id:int}/stops")]
     //[Authorize(Roles = nameof(UserRole.Admin))]
     [ProducesResponseType(typeof(int), StatusCodes.Status201Created)]
@@ -53,6 +131,30 @@ public class RoutesController(IMediator mediator) : ControllerBase
     public record AddRouteStopRequest(
         int StopId,
         int Sequence
+    );
+
+    //admin only update route stop sequence
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpPut("{id:int}/stops/sequence")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateRouteStopSequence(
+        int id,
+        [FromBody] UpdateRouteStopSequenceRequest request,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new UpdateRouteStopSequenceCommand(
+                id,
+                request.RouteStopIds),
+            ct);
+
+        return NoContent();
+    }
+
+    public record UpdateRouteStopSequenceRequest(
+        List<int> RouteStopIds
     );
 
 }
