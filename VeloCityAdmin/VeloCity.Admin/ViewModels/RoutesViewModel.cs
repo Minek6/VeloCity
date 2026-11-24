@@ -1,6 +1,7 @@
 
 using VeloCity.Admin.Models.Dto;
 using VeloCity.Admin.Services;
+using VeloCity.Admin.Models.Forms;
 
 namespace VeloCity.Admin.ViewModels;
 
@@ -80,8 +81,55 @@ public sealed class RoutesViewModel(
             .ToList();
     }
 
+    public RouteFormModel RouteForm
+        { get; private set; } = new();
 
-    public async Task LoadAsync(int lineId)
+    public bool IsRouteFormVisible
+        { get; private set; }
+
+    public int? EditingRouteId
+        { get; private set; }
+
+    public bool IsEditingRoute =>
+        EditingRouteId.HasValue;
+
+    public bool IsSavingRoute
+        { get; private set; }
+
+    public string? RouteFormErrorMessage
+        { get; private set; }
+
+    public bool CanOpenRouteForm =>
+        Line is not null &&
+        !IsRouteFormVisible &&
+        !IsLoading &&
+        !IsLoadingRoute &&
+        !IsSavingRoute &&
+        !IsSavingSequence &&
+        !IsChangingStatus &&
+        !IsAddingStop &&
+        !IsRemovingStop &&
+        !IsSearchingStops &&
+        !PendingDeleteStopId.HasValue &&
+        !HasUnsavedSequenceChanges;
+
+    public bool CanCreateRoute =>
+        CanOpenRouteForm;
+
+    public bool CanEditRoute =>
+        CanOpenRouteForm &&
+        SelectedRoute is not null;
+
+    public bool CanChangeRouteDirection =>
+        !IsSavingRoute &&
+        (!IsEditingRoute ||
+            (SelectedRoute is not null &&
+            !SelectedRoute.IsActive &&
+            SelectedRoute.Stops.Count == 0));
+
+
+
+    public async Task LoadAsync(int lineId, int? routeId = null)
     {
         IsLoading = true;
         ErrorMessage = null;
@@ -101,13 +149,17 @@ public sealed class RoutesViewModel(
 
             if (Routes.Count > 0)
             {
-                SelectedDirection = Routes
-                    .OrderBy(r => r.Direction)
-                    .First()
-                    .Direction;
+                var selectedRoute = Routes
+                    .FirstOrDefault(r => r.Id == routeId);
 
-                await SelectRouteAsync(
-                    CurrentRoutes.First().Id);
+                selectedRoute ??= Routes
+                    .OrderBy(r => r.Direction)
+                    .ThenBy(r => r.Id)
+                    .First();
+
+                SelectedDirection = selectedRoute.Direction;
+
+                await SelectRouteAsync(selectedRoute.Id);
             }
         }
         catch (HttpRequestException ex)
@@ -337,7 +389,7 @@ public sealed class RoutesViewModel(
         try
         {
             var nextSequence = CurrentStops.Count == 0
-                ? 1
+                ? 0
                 : CurrentStops.Max(s => s.Sequence) + 1;
 
             await routesApiService.AddStopAsync(
@@ -566,4 +618,168 @@ public sealed class RoutesViewModel(
         }
     }
 
+    public void OpenCreateRouteForm()
+    {
+        if (!CanCreateRoute)
+            return;
+
+        EditingRouteId = null;
+
+        RouteForm = new RouteFormModel
+        {
+            Direction = SelectedDirection
+        };
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+        RouteFormErrorMessage = null;
+
+        IsRouteFormVisible = true;
+    }
+
+    public void OpenEditRouteForm()
+    {
+        if (!CanEditRoute || SelectedRoute is null)
+            return;
+
+        EditingRouteId = SelectedRoute.Id;
+
+        RouteForm = new RouteFormModel
+        {
+            Name = SelectedRoute.Name,
+            Direction = SelectedRoute.Direction
+        };
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+        RouteFormErrorMessage = null;
+
+        IsRouteFormVisible = true;
+    }
+
+    public void CloseRouteForm()
+    {
+        if (IsSavingRoute)
+            return;
+
+        IsRouteFormVisible = false;
+
+        EditingRouteId = null;
+
+        RouteForm = new();
+
+        RouteFormErrorMessage = null;
+    }
+
+    public async Task SaveRouteAsync()
+    {
+        if (IsSavingRoute ||
+            !IsRouteFormVisible ||
+            Line is null)
+        {
+            return;
+        }
+
+        var name = RouteForm.Name.Trim();
+
+        if (string.IsNullOrWhiteSpace(name) ||
+            name.Length > 150)
+        {
+            RouteFormErrorMessage =
+                "Podaj prawidłową nazwę wariantu.";
+
+            return;
+        }
+
+        if (RouteForm.Direction is not (0 or 1))
+        {
+            RouteFormErrorMessage =
+                "Wybierz prawidłowy kierunek.";
+
+            return;
+        }
+
+        IsSavingRoute = true;
+
+        RouteFormErrorMessage = null;
+        ErrorMessage = null;
+        SuccessMessage = null;
+
+        var lineId = Line.Id;
+        var editingRouteId = EditingRouteId;
+
+        int routeId;
+
+        try
+        {
+            if (editingRouteId.HasValue)
+            {
+                var request = new UpdateRouteDto(
+                    name,
+                    RouteForm.Direction);
+
+                await routesApiService.UpdateAsync(
+                    editingRouteId.Value,
+                    request);
+
+                routeId = editingRouteId.Value;
+            }
+            else
+            {
+                var request = new CreateRouteDto(
+                    lineId,
+                    name,
+                    RouteForm.Direction);
+
+                routeId = await routesApiService
+                    .CreateAsync(request);
+            }
+        }
+        catch (UnauthorizedAccessException)
+        {
+            RouteFormErrorMessage =
+                "Sesja administratora wygasła.";
+
+            IsSavingRoute = false;
+            return;
+        }
+        catch (Exception ex)
+        {
+            RouteFormErrorMessage =
+                $"Nie udało się zapisać wariantu. {ex.Message}";
+
+            IsSavingRoute = false;
+            return;
+        }
+
+        IsRouteFormVisible = false;
+        EditingRouteId = null;
+        RouteForm = new();
+
+        try
+        {
+            await LoadAsync(lineId, routeId);
+
+            SuccessMessage = editingRouteId.HasValue
+                ? "Wariant został zaktualizowany."
+                : "Wariant został utworzony.";
+
+            if (SelectedRoute?.Id != routeId)
+            {
+                ErrorMessage =
+                    "Wariant został zapisany, ale nie udało się " +
+                    "automatycznie wyświetlić jego szczegółów.";
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage =
+                $"Wariant został zapisany, ale nie udało się " +
+                $"odświeżyć danych. {ex.Message}";
+        }
+        finally
+        {
+            IsSavingRoute = false;
+        }
+    }
 }

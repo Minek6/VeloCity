@@ -39,21 +39,30 @@ public class RemoveRouteStopHandler(
                 "Najpierw dezaktywuj trasę.");
         }
 
-        var hasScheduledTrips = await context.ScheduledTrips
-            .AnyAsync(st => st.RouteId == request.RouteId, ct);
-
-        var hasScheduledTimes = await context.ScheduledStopTimes
-            .AnyAsync(sst =>
-                context.RouteStops.Any(rs =>
-                    rs.Id == sst.RouteStopId &&
-                    rs.RouteId == request.RouteId),
+        var hasExecutedTrips = await context.ScheduledTrips
+            .AnyAsync(st =>
+                st.RouteId == request.RouteId &&
+                st.Trips.Any(),
                 ct);
 
-        if (hasScheduledTrips || hasScheduledTimes)
+        if (hasExecutedTrips)
         {
             throw new ConflictException(
                 "Nie można usuwać przystanków z wariantu " +
-                "powiązanego z rozkładem jazdy.");
+                "posiadającego powiązane realizacje kursów.");
+        }
+
+        var hasScheduledTimes = await context.ScheduledStopTimes
+            .AnyAsync(sst =>
+                sst.ScheduledTrip.RouteId == request.RouteId ||
+                sst.RouteStop.RouteId == request.RouteId,
+                ct);
+
+        if (hasScheduledTimes)
+        {
+            throw new ConflictException(
+                "Nie można usuwać przystanków z wariantu " +
+                "posiadającego zapisane czasy przejazdu.");
         }
 
         context.RouteStops.Remove(routeStop);

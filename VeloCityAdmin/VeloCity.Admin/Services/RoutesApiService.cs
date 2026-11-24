@@ -122,4 +122,49 @@ public sealed class RoutesApiService(
         }
     }
 
+    public async Task<int> CreateAsync(CreateRouteDto request)
+    {
+        using var client =
+            await apiClientFactory.CreateAsync();
+
+        using var response = await client.PostAsJsonAsync(
+            "Routes",
+            request);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content
+                .ReadAsStringAsync();
+
+            throw new HttpRequestException(
+                $"API error {(int)response.StatusCode}: {error}",
+                null,
+                response.StatusCode);
+        }
+
+        return await response.Content.ReadFromJsonAsync<int>();
+    }
+
+    public async Task UpdateAsync(
+        int routeId,
+        UpdateRouteDto request)
+    {
+        using var client =
+            await apiClientFactory.CreateAsync();
+
+        using var response = await client.PutAsJsonAsync(
+            $"Routes/{routeId}",
+            request);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content
+                .ReadAsStringAsync();
+
+            throw new HttpRequestException(
+                $"API error {(int)response.StatusCode}: {error}",
+                null,
+                response.StatusCode);
+        }
+    }
 }

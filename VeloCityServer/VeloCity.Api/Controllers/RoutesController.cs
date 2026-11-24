@@ -9,7 +9,7 @@ using VeloCity.Api.Features.Routes.Commands.RemoveRouteStop;
 using VeloCity.Api.Features.Routes.DTOs;
 using VeloCity.Api.Features.Routes.Queries.GetRouteDetails;
 using VeloCity.Api.Features.Routes.Commands.UpdateRouteStopSequence;
-
+using VeloCity.Api.Features.Routes.Commands.UpdateRoute;
 using VeloCity.Api.Models.Enums;
 
 
@@ -20,7 +20,7 @@ namespace VeloCity.Api.Controllers;
 public class RoutesController(IMediator mediator) : ControllerBase
 {
     //admin only get route details
-    //[Authorize(Roles = nameof(UserRole.Admin))]
+    [Authorize(Roles = nameof(UserRole.Admin))]
     [HttpGet("{id:int}")]
     [ProducesResponseType(
         typeof(RouteDetailsDto),
@@ -71,7 +71,7 @@ public class RoutesController(IMediator mediator) : ControllerBase
 
     // admin only, create route
     [HttpPost]
-    //[Authorize(Roles = nameof(UserRole.Admin))]
+    [Authorize(Roles = nameof(UserRole.Admin))]
     [ProducesResponseType(typeof(int), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -83,6 +83,39 @@ public class RoutesController(IMediator mediator) : ControllerBase
 
         return StatusCode(StatusCodes.Status201Created, id);
     }
+
+    //admin only, update route
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status404NotFound)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateRoute(
+        int id,
+        [FromBody] UpdateRouteRequest request,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new UpdateRouteCommand(
+                id,
+                request.Name,
+                request.Direction),
+            ct);
+
+        return NoContent();
+    }
+
+    public record UpdateRouteRequest(
+        string Name,
+        int Direction
+    );
 
     //admin only, remove route stop
     [Authorize(Roles = nameof(UserRole.Admin))]
@@ -106,7 +139,7 @@ public class RoutesController(IMediator mediator) : ControllerBase
 
     //admin only add route stop
     [HttpPost("{id:int}/stops")]
-    //[Authorize(Roles = nameof(UserRole.Admin))]
+    [Authorize(Roles = nameof(UserRole.Admin))]
     [ProducesResponseType(typeof(int), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

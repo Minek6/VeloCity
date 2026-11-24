@@ -1,9 +1,12 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using VeloCity.Api.Features.ServiceCalendars.Commands.CreateServiceCalendar;
 using Microsoft.AspNetCore.Authorization;
+using VeloCity.Api.Features.ServiceCalendars.Commands.CreateServiceCalendar;
 using VeloCity.Api.Features.ServiceCalendars.Commands.CreateServiceCalendarException;
 using VeloCity.Api.Models;
+using VeloCity.Api.Features.ServiceCalendars.DTOs;
+using VeloCity.Api.Features.ServiceCalendars.Queries.GetServiceCalendars;
+using VeloCity.Api.Models.Enums;
 
 namespace VeloCity.Api.Controllers;
 
@@ -12,6 +15,7 @@ namespace VeloCity.Api.Controllers;
 public class ServiceCalendarsController(IMediator mediator)
     : ControllerBase
 {
+    //create service calendar
     [HttpPost]
     [ProducesResponseType(typeof(int), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -24,6 +28,7 @@ public class ServiceCalendarsController(IMediator mediator)
         return StatusCode(StatusCodes.Status201Created, id);
     }
 
+    //create exception for service calendar
     //[Authorize(Roles = nameof(UserRole.Admin))]
     [HttpPost("{id:int}/exceptions")]
     [ProducesResponseType(typeof(int), StatusCodes.Status201Created)]
@@ -45,6 +50,22 @@ public class ServiceCalendarsController(IMediator mediator)
         return StatusCode(
             StatusCodes.Status201Created,
             exceptionId);
+    }
+
+    //get service calendars
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpGet]
+    [ProducesResponseType(
+        typeof(List<ServiceCalendarDto>),
+        StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetServiceCalendars(
+        CancellationToken ct)
+    {
+        var response = await mediator.Send(
+            new GetServiceCalendarsQuery(),
+            ct);
+
+        return Ok(response);
     }
 }
 

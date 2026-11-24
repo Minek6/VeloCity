@@ -103,7 +103,7 @@ public class UpdateRouteStopSequenceHandler(
         {
             var routeStopId = request.RouteStopIds[i];
 
-            stopsById[routeStopId].Sequence = i + 1;
+            stopsById[routeStopId].Sequence = i;
         }
 
         await context.SaveChangesAsync(ct);

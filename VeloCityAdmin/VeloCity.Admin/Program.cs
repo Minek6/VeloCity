@@ -90,6 +90,8 @@ builder.Services.AddScoped<LinesApiService>();
 builder.Services.AddScoped<LinesViewModel>();
 builder.Services.AddScoped<RoutesViewModel>();
 builder.Services.AddScoped<RoutesApiService>();
+builder.Services.AddScoped<ScheduledTripsApiService>();
+builder.Services.AddScoped<ScheduledTripsViewModel>();
 
 
 var app = builder.Build();

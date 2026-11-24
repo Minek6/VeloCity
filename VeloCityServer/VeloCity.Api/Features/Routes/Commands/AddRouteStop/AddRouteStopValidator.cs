@@ -16,7 +16,7 @@ public class AddRouteStopValidator
             .WithMessage("StopId must be greater than zero.");
 
         RuleFor(x => x.Sequence)
-            .GreaterThan(0)
-            .WithMessage("Sequence must be greater than zero.");
+            .GreaterThanOrEqualTo(0)
+            .WithMessage("Sequence must be greater than or equal to zero.");
     }
 }

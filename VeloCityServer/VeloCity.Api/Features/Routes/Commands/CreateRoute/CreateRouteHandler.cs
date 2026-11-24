@@ -28,7 +28,7 @@ public class CreateRouteHandler(ApplicationDbContext context)
             LineId = request.LineId,
             Name = request.Name.Trim(),
             Direction = request.Direction,
-            IsActive = true
+            IsActive = false
         };
 
         context.Routes.Add(route);

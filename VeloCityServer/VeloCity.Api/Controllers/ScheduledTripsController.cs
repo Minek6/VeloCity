@@ -1,11 +1,14 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using VeloCity.Api.Features.ScheduledTrips.DTOs;
 using VeloCity.Api.Features.ScheduledTrips.Queries.GetScheduledTripDetails;
 using VeloCity.Api.Features.ScheduledTrips.Queries.GetScheduledTrips;
-using Microsoft.AspNetCore.Authorization;
+using VeloCity.Api.Features.ScheduledTrips.Queries.GetAdminScheduledTrips;
 using VeloCity.Api.Features.ScheduledTrips.Commands.CreateScheduledTrip;
+using VeloCity.Api.Features.ScheduledTrips.Commands.UpdateScheduledTrip;
 using VeloCity.Api.Models;
+using VeloCity.Api.Models.Enums;
 
 namespace VeloCity.Api.Controllers;
 
@@ -13,6 +16,8 @@ namespace VeloCity.Api.Controllers;
 [Route("scheduled-trips")]
 public class ScheduledTripsController(IMediator mediator) : ControllerBase
 {
+    //admin only get scheduled trips
+    [Authorize(Roles = nameof(UserRole.Admin))]
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(ScheduledTripDetailsDto),StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails),StatusCodes.Status404NotFound)]
@@ -26,6 +31,8 @@ public class ScheduledTripsController(IMediator mediator) : ControllerBase
         return Ok(response);
     }
 
+    //admin only get active scheduled trips
+    [Authorize(Roles = nameof(UserRole.Admin))]
     [HttpGet]
     [ProducesResponseType(typeof(List<ScheduledTripListItemDto>),StatusCodes.Status200OK)]
     public async Task<IActionResult> GetScheduledTrips(
@@ -41,7 +48,24 @@ public class ScheduledTripsController(IMediator mediator) : ControllerBase
         return Ok(response);
     }
 
-    //[Authorize(Roles = nameof(UserRole.Admin))]
+    //admin only get all scheduled trips
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpGet("admin")]
+    [ProducesResponseType(
+        typeof(List<AdminScheduledTripDto>),
+        StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAdminScheduledTrips(
+        CancellationToken ct)
+    {
+        var response = await mediator.Send(
+            new GetAdminScheduledTripsQuery(),
+            ct);
+
+        return Ok(response);
+    }
+
+    //admin only create scheduled trips
+    [Authorize(Roles = nameof(UserRole.Admin))]
     [HttpPost]
     [ProducesResponseType(typeof(int), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
@@ -60,6 +84,36 @@ public class ScheduledTripsController(IMediator mediator) : ControllerBase
             scheduledTripId);
     }
 
+    //admin only update scheduled trips
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(
+        typeof(ValidationProblemDetails),
+        StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status404NotFound)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Update(
+        int id,
+        [FromBody] UpdateScheduledTripRequest request,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new UpdateScheduledTripCommand(
+                id,
+                request.StopTimes),
+            ct);
+
+        return NoContent();
+    }
 }
+
+public record UpdateScheduledTripRequest(
+    List<CreateScheduledStopTimeDto> StopTimes
+);
 
 
