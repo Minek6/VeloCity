@@ -8,6 +8,8 @@ using VeloCity.Api.Features.ServiceCalendars.DTOs;
 using VeloCity.Api.Features.ServiceCalendars.Queries.GetServiceCalendars;
 using VeloCity.Api.Features.ServiceCalendars.Commands.UpdateServiceCalendar;
 using VeloCity.Api.Features.ServiceCalendars.Commands.DeleteServiceCalendar;
+using VeloCity.Api.Features.ServiceCalendars.Queries.GetServiceCalendarExceptions;
+using VeloCity.Api.Features.ServiceCalendars.Commands.DeleteServiceCalendarException;
 using VeloCity.Api.Models.Enums;
 
 namespace VeloCity.Api.Controllers;
@@ -114,6 +116,45 @@ public class ServiceCalendarsController(IMediator mediator)
     {
         await mediator.Send(
             new DeleteServiceCalendarCommand(id),
+            ct);
+
+        return NoContent();
+    }
+
+    //admin only get service calendar exceptions
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpGet("{id:int}/exceptions")]
+    [ProducesResponseType(
+        typeof(List<ServiceCalendarExceptionDto>),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetExceptions(
+        int id,
+        CancellationToken ct)
+    {
+        var exceptions = await mediator.Send(
+            new GetServiceCalendarExceptionsQuery(id),
+            ct);
+
+        return Ok(exceptions);
+    }
+
+    //admin only delete service calendar exception
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpDelete("{id:int}/exceptions/{exceptionId:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteException(
+        int id,
+        int exceptionId,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new DeleteServiceCalendarExceptionCommand(
+                id,
+                exceptionId),
             ct);
 
         return NoContent();

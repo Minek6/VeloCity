@@ -70,13 +70,6 @@ public class PurchaseTicketHandler(
             var serviceDate = request.ServiceDate!.Value;
             var calendar = scheduledTrip.ServiceCalendar;
 
-            if (serviceDate < calendar.ValidFrom ||
-                serviceDate > calendar.ValidTo)
-            {
-                throw new AppException(
-                    "Trip is not available on selected date.");
-            }
-
             bool regularService = serviceDate.DayOfWeek switch
             {
                 DayOfWeek.Monday => calendar.Monday,
@@ -96,9 +89,13 @@ public class PurchaseTicketHandler(
                 .Select(x => x.IsAdded)
                 .ToListAsync(ct);
 
+            bool isWithinValidityPeriod =
+                serviceDate >= calendar.ValidFrom &&
+                serviceDate <= calendar.ValidTo;
+
             bool isOperating = exceptions.Count > 0
                 ? exceptions[0]
-                : regularService;
+                : isWithinValidityPeriod && regularService;
 
             if (!isOperating)
                 throw new AppException(

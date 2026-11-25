@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using VeloCity.Api.Models.Data;
 using VeloCity.Api.Common.Exceptions;
+using VeloCity.Api.Features.ServiceCalendars.Services;
 using VeloCity.Api.Models;
 
 namespace VeloCity.Api.Features.ServiceCalendars.Commands.CreateServiceCalendarException;
@@ -36,6 +37,12 @@ public class CreateServiceCalendarExceptionHandler(ApplicationDbContext context)
             throw new ConflictException(
                 "An exception already exists for this calendar and date.");
         }
+
+        await ServiceCalendarExceptionGuard.EnsureCanModifyAsync(
+            context,
+            request.ServiceCalendarId,
+            request.Date,
+            cancellationToken);
 
         var calendarException = new ServiceCalendarException
         {

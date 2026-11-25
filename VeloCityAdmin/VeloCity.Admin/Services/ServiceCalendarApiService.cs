@@ -104,4 +104,72 @@ public sealed class ServiceCalendarsApiService(
                 response.StatusCode);
         }
     }
+
+    public async Task<List<ServiceCalendarExceptionDto>>
+        GetExceptionsAsync(int calendarId)
+    {
+        using var client =
+            await apiClientFactory.CreateAsync();
+
+        using var response = await client.GetAsync(
+            $"service-calendars/{calendarId}/exceptions");
+
+        await EnsureExceptionResponseAsync(response);
+
+        return await response.Content.ReadFromJsonAsync<
+            List<ServiceCalendarExceptionDto>>()
+            ?? throw new InvalidOperationException(
+                "API zwróciło pustą odpowiedź.");
+    }
+
+    public async Task<int> CreateExceptionAsync(
+        int calendarId,
+        CreateServiceCalendarExceptionDto request)
+    {
+        using var client =
+            await apiClientFactory.CreateAsync();
+
+        using var response = await client.PostAsJsonAsync(
+            $"service-calendars/{calendarId}/exceptions",
+            request);
+
+        await EnsureExceptionResponseAsync(response);
+
+        return await response.Content.ReadFromJsonAsync<int>();
+    }
+
+    public async Task DeleteExceptionAsync(
+        int calendarId,
+        int exceptionId)
+    {
+        using var client =
+            await apiClientFactory.CreateAsync();
+
+        using var response = await client.DeleteAsync(
+            $"service-calendars/{calendarId}/exceptions/{exceptionId}");
+
+        await EnsureExceptionResponseAsync(response);
+    }
+
+    private static async Task EnsureExceptionResponseAsync(
+        HttpResponseMessage response)
+    {
+        if (response.StatusCode ==
+            System.Net.HttpStatusCode.Unauthorized)
+        {
+            throw new UnauthorizedAccessException(
+                "Sesja administratora wygasła.");
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content
+                .ReadAsStringAsync();
+
+            throw new HttpRequestException(
+                $"API error {(int)response.StatusCode}: {error}",
+                null,
+                response.StatusCode);
+        }
+    }
 }
