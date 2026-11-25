@@ -10,6 +10,7 @@ using VeloCity.Api.Features.Routes.DTOs;
 using VeloCity.Api.Features.Routes.Queries.GetRouteDetails;
 using VeloCity.Api.Features.Routes.Commands.UpdateRouteStopSequence;
 using VeloCity.Api.Features.Routes.Commands.UpdateRoute;
+using VeloCity.Api.Features.Routes.Commands.DeleteRoute;
 using VeloCity.Api.Models.Enums;
 
 
@@ -190,4 +191,27 @@ public class RoutesController(IMediator mediator) : ControllerBase
         List<int> RouteStopIds
     );
 
+    // admin only, delete route
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status404NotFound)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteRoute(
+        int id,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new DeleteRouteCommand(id),
+            ct);
+
+        return NoContent();
+    }
 }

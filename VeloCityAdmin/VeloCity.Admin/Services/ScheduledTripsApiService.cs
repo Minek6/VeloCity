@@ -98,4 +98,32 @@ public sealed class ScheduledTripsApiService(
                 response.StatusCode);
         }
     }
+
+    public async Task DeleteAsync(int scheduledTripId)
+    {
+        using var client =
+            await apiClientFactory.CreateAsync();
+
+        using var response = await client.DeleteAsync(
+            $"scheduled-trips/{scheduledTripId}");
+
+        if (response.StatusCode ==
+            System.Net.HttpStatusCode.Unauthorized)
+        {
+            throw new UnauthorizedAccessException(
+                "Sesja administratora wygasła.");
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content
+                .ReadAsStringAsync();
+
+            throw new HttpRequestException(
+                $"Błąd usuwania kursu: " +
+                $"{(int)response.StatusCode}. {error}",
+                null,
+                response.StatusCode);
+        }
+    }
 }

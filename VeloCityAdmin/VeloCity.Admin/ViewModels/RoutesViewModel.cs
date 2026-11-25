@@ -111,13 +111,16 @@ public sealed class RoutesViewModel(
         !IsRemovingStop &&
         !IsSearchingStops &&
         !PendingDeleteStopId.HasValue &&
+        !IsDeletingRoute &&
         !HasUnsavedSequenceChanges;
 
     public bool CanCreateRoute =>
-        CanOpenRouteForm;
+        CanOpenRouteForm &&
+        PendingDeleteRouteId is null;
 
     public bool CanEditRoute =>
         CanOpenRouteForm &&
+        PendingDeleteRouteId is null &&
         SelectedRoute is not null;
 
     public bool CanChangeRouteDirection =>
@@ -126,6 +129,16 @@ public sealed class RoutesViewModel(
             (SelectedRoute is not null &&
             !SelectedRoute.IsActive &&
             SelectedRoute.Stops.Count == 0));
+
+    public int? PendingDeleteRouteId
+        { get; private set; }
+
+    public bool IsDeletingRoute
+        { get; private set; }
+
+    public bool CanDeleteRoute =>
+        CanOpenRouteForm &&
+        SelectedRoute?.IsActive == false;
 
 
 
@@ -136,6 +149,8 @@ public sealed class RoutesViewModel(
         Line = null;
         SelectedRoute = null;
         PendingDeleteStopId = null;
+        PendingDeleteRouteId = null;
+        
         Routes = new();
         EditableStops = new();
         OriginalRouteStopIds = new();
@@ -780,6 +795,147 @@ public sealed class RoutesViewModel(
         finally
         {
             IsSavingRoute = false;
+        }
+    }
+
+    public void RequestDeleteRoute()
+    {
+        if (!CanDeleteRoute ||
+            SelectedRoute is null ||
+            PendingDeleteRouteId.HasValue)
+        {
+            return;
+        }
+
+        PendingDeleteRouteId = SelectedRoute.Id;
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+        StopErrorMessage = null;
+    }
+
+    public void CancelDeleteRoute()
+    {
+        if (IsDeletingRoute)
+            return;
+
+        PendingDeleteRouteId = null;
+    }
+
+    public async Task ConfirmDeleteRouteAsync()
+    {
+        if (!CanDeleteRoute ||
+            PendingDeleteRouteId is null ||
+            SelectedRoute is null ||
+            Line is null)
+        {
+            return;
+        }
+
+        var routeId = PendingDeleteRouteId.Value;
+
+        if (SelectedRoute.Id != routeId)
+        {
+            PendingDeleteRouteId = null;
+            return;
+        }
+
+        var lineId = Line.Id;
+        var direction = SelectedDirection;
+
+        IsDeletingRoute = true;
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+
+        try
+        {
+            bool alreadyDeleted = false;
+
+            try
+            {
+                await routesApiService.DeleteAsync(routeId);
+            }
+            catch (HttpRequestException ex)
+                when (ex.StatusCode ==
+                    System.Net.HttpStatusCode.NotFound)
+            {
+                alreadyDeleted = true;
+            }
+
+            // Usunięcie wariantu z lokalnej listy.
+            Routes.RemoveAll(r => r.Id == routeId);
+
+            SelectedRoute = null;
+
+            PendingDeleteStopId = null;
+
+            SelectedStopId = null;
+            AvailableStops = new();
+            StopSearchTerm = string.Empty;
+            StopErrorMessage = null;
+
+            InitializeEditableStops();
+
+            // Ponowne pobranie wariantów.
+            try
+            {
+                Routes = await routesApiService
+                    .GetByLineIdAsync(lineId);
+
+                // Preferujemy wariant z tego samego kierunku.
+                var nextRoute = Routes
+                    .Where(r => r.Direction == direction)
+                    .OrderBy(r => r.Id)
+                    .FirstOrDefault();
+
+                // Jeśli nie ma wariantów w tym kierunku,
+                // wybieramy pierwszy dostępny.
+                nextRoute ??= Routes
+                    .OrderBy(r => r.Direction)
+                    .ThenBy(r => r.Id)
+                    .FirstOrDefault();
+
+                if (nextRoute is not null)
+                {
+                    SelectedDirection = nextRoute.Direction;
+
+                    await SelectRouteAsync(nextRoute.Id);
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorMessage =
+                    $"Wariant został usunięty, ale nie udało się " +
+                    $"odświeżyć listy. {ex.Message}";
+            }
+
+            SuccessMessage = alreadyDeleted
+                ? $"Wariant #{routeId} już nie istnieje."
+                : $"Wariant #{routeId} został usunięty.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            ErrorMessage =
+                "Sesja administratora wygasła.";
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode ==
+                System.Net.HttpStatusCode.Conflict)
+        {
+            ErrorMessage =
+                $"Nie można usunąć wariantu. {ex.Message}";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage =
+                $"Nie udało się usunąć wariantu. {ex.Message}";
+        }
+        finally
+        {
+            PendingDeleteRouteId = null;
+
+            IsDeletingRoute = false;
         }
     }
 }

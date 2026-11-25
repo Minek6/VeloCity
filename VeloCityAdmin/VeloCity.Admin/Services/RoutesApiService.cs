@@ -167,4 +167,31 @@ public sealed class RoutesApiService(
                 response.StatusCode);
         }
     }
+    
+    public async Task DeleteAsync(int routeId)
+    {
+        using var client =
+            await apiClientFactory.CreateAsync();
+
+        using var response = await client.DeleteAsync(
+            $"Routes/{routeId}");
+
+        if (response.StatusCode ==
+            System.Net.HttpStatusCode.Unauthorized)
+        {
+            throw new UnauthorizedAccessException(
+                "Sesja administratora wygasła.");
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content
+                .ReadAsStringAsync();
+
+            throw new HttpRequestException(
+                $"API error {(int)response.StatusCode}: {error}",
+                null,
+                response.StatusCode);
+        }
+    }
 }

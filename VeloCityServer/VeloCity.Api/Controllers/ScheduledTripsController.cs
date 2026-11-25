@@ -7,6 +7,7 @@ using VeloCity.Api.Features.ScheduledTrips.Queries.GetScheduledTrips;
 using VeloCity.Api.Features.ScheduledTrips.Queries.GetAdminScheduledTrips;
 using VeloCity.Api.Features.ScheduledTrips.Commands.CreateScheduledTrip;
 using VeloCity.Api.Features.ScheduledTrips.Commands.UpdateScheduledTrip;
+using VeloCity.Api.Features.ScheduledTrips.Commands.DeleteScheduledTrip;
 using VeloCity.Api.Models;
 using VeloCity.Api.Models.Enums;
 
@@ -106,6 +107,27 @@ public class ScheduledTripsController(IMediator mediator) : ControllerBase
             new UpdateScheduledTripCommand(
                 id,
                 request.StopTimes),
+            ct);
+
+        return NoContent();
+    }
+
+    //admin only delete scheduled trips
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status404NotFound)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(
+        int id,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new DeleteScheduledTripCommand(id),
             ct);
 
         return NoContent();

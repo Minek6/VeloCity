@@ -39,7 +39,8 @@ public sealed class ScheduledTripsViewModel(
         IsLoadingRoutes ||
         IsLoadingStops ||
         IsLoadingTripDetails ||
-        IsSaving;
+        IsSaving ||
+        IsDeleting;
 
     public bool CanSave =>
         IsFormVisible &&
@@ -104,6 +105,19 @@ public sealed class ScheduledTripsViewModel(
         SelectedRoute.Stops.Count >= 2 &&
         SelectedTrip.RouteId == SelectedRoute.Id;
 
+    public int? PendingDeleteTripId
+        { get; private set; }
+
+    public bool IsDeleting
+        { get; private set; }
+
+    public bool CanDeleteTrip =>
+        !IsBusy &&
+        !IsFormVisible &&
+        SelectedRoute is not null;
+
+
+
     private static string FormatEditableTime(
         TimeSpan? time)
     {
@@ -124,6 +138,7 @@ public sealed class ScheduledTripsViewModel(
 
         IsLoading = true;
         ErrorMessage = null;
+        PendingDeleteTripId = null;
 
         try
         {
@@ -195,6 +210,7 @@ public sealed class ScheduledTripsViewModel(
         SelectedTrip = null;
 
         IsFormVisible = true;
+        PendingDeleteTripId = null;
     }
 
     public void CloseForm()
@@ -219,6 +235,7 @@ public sealed class ScheduledTripsViewModel(
         SelectedLineId = 0;
         SelectedRoute = null;
         SelectedTrip = null;
+        PendingDeleteTripId = null;
 
         Routes = new();
         Form = new();
@@ -263,6 +280,7 @@ public sealed class ScheduledTripsViewModel(
         SelectedRoute = null;
         Form = new();
         SelectedTrip = null;
+        PendingDeleteTripId = null;
 
         ErrorMessage = null;
         SuccessMessage = null;
@@ -537,6 +555,7 @@ public sealed class ScheduledTripsViewModel(
         }
 
         IsLoadingTripDetails = true;
+        PendingDeleteTripId = null;
 
         SelectedTrip = null;
         ErrorMessage = null;
@@ -644,5 +663,111 @@ public sealed class ScheduledTripsViewModel(
         SuccessMessage = null;
 
         IsFormVisible = true;
+        PendingDeleteTripId = null;
+    }
+
+    public void RequestDeleteTrip(int scheduledTripId)
+    {
+        if (!CanDeleteTrip)
+            return;
+
+        if (!SelectedRouteTrips.Any(t =>
+            t.Id == scheduledTripId))
+        {
+            return;
+        }
+
+        PendingDeleteTripId = scheduledTripId;
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+    }
+
+    public void CancelDeleteTrip()
+    {
+        if (IsDeleting)
+            return;
+
+        PendingDeleteTripId = null;
+    }
+
+    public async Task ConfirmDeleteTripAsync()
+    {
+        if (!CanDeleteTrip ||
+            PendingDeleteTripId is null)
+        {
+            return;
+        }
+
+        var tripId = PendingDeleteTripId.Value;
+
+        if (!SelectedRouteTrips.Any(t => t.Id == tripId))
+        {
+            PendingDeleteTripId = null;
+            return;
+        }
+
+        IsDeleting = true;
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+
+        try
+        {
+            await scheduledTripsApiService
+                .DeleteAsync(tripId);
+
+            // Usunięcie kursu z lokalnej listy.
+            Trips.RemoveAll(t => t.Id == tripId);
+
+            // Zamknięcie szczegółów usuniętego kursu.
+            if (SelectedTrip?.Id == tripId)
+            {
+                SelectedTrip = null;
+            }
+
+            SuccessMessage =
+                $"Kurs #{tripId} został usunięty.";
+
+            await RefreshTripsAsync();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            ErrorMessage =
+                "Sesja administratora wygasła.";
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode ==
+                System.Net.HttpStatusCode.NotFound)
+        {
+            Trips.RemoveAll(t => t.Id == tripId);
+
+            if (SelectedTrip?.Id == tripId)
+            {
+                SelectedTrip = null;
+            }
+
+            await RefreshTripsAsync();
+
+            ErrorMessage =
+                "Kurs już nie istnieje.";
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode ==
+                System.Net.HttpStatusCode.Conflict)
+        {
+            ErrorMessage =
+                $"Nie można usunąć kursu. {ex.Message}";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage =
+                $"Nie udało się usunąć kursu. {ex.Message}";
+        }
+        finally
+        {
+            PendingDeleteTripId = null;
+            IsDeleting = false;
+        }
     }
 }

@@ -6,6 +6,8 @@ using VeloCity.Api.Features.ServiceCalendars.Commands.CreateServiceCalendarExcep
 using VeloCity.Api.Models;
 using VeloCity.Api.Features.ServiceCalendars.DTOs;
 using VeloCity.Api.Features.ServiceCalendars.Queries.GetServiceCalendars;
+using VeloCity.Api.Features.ServiceCalendars.Commands.UpdateServiceCalendar;
+using VeloCity.Api.Features.ServiceCalendars.Commands.DeleteServiceCalendar;
 using VeloCity.Api.Models.Enums;
 
 namespace VeloCity.Api.Controllers;
@@ -16,6 +18,7 @@ public class ServiceCalendarsController(IMediator mediator)
     : ControllerBase
 {
     //create service calendar
+    [Authorize(Roles = nameof(UserRole.Admin))]
     [HttpPost]
     [ProducesResponseType(typeof(int), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -29,7 +32,7 @@ public class ServiceCalendarsController(IMediator mediator)
     }
 
     //create exception for service calendar
-    //[Authorize(Roles = nameof(UserRole.Admin))]
+    [Authorize(Roles = nameof(UserRole.Admin))]
     [HttpPost("{id:int}/exceptions")]
     [ProducesResponseType(typeof(int), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
@@ -67,9 +70,70 @@ public class ServiceCalendarsController(IMediator mediator)
 
         return Ok(response);
     }
+
+    //admin only update service calendar
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateServiceCalendar(
+        int id,
+        [FromBody] UpdateServiceCalendarRequest request,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new UpdateServiceCalendarCommand(
+                id,
+                request.Name,
+                request.ValidFrom,
+                request.ValidTo,
+                request.Monday,
+                request.Tuesday,
+                request.Wednesday,
+                request.Thursday,
+                request.Friday,
+                request.Saturday,
+                request.Sunday),
+            ct);
+
+        return NoContent();
+    }
+
+    //admin only delete service calendar
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteServiceCalendar(
+        int id,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new DeleteServiceCalendarCommand(id),
+            ct);
+
+        return NoContent();
+    }
 }
 
 public record CreateServiceCalendarExceptionRequest(
     DateOnly Date,
     bool IsAdded
+);
+
+public record UpdateServiceCalendarRequest(
+    string Name,
+    DateOnly ValidFrom,
+    DateOnly ValidTo,
+    bool Monday,
+    bool Tuesday,
+    bool Wednesday,
+    bool Thursday,
+    bool Friday,
+    bool Saturday,
+    bool Sunday
 );
