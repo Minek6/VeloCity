@@ -243,14 +243,17 @@ public class TicketsController(
 
         var ticket = await context.Tickets
             .AsNoTracking()
-            .FirstOrDefaultAsync(t =>
+            .Where(t =>
                 t.Id == ticketId &&
-                t.UserId == userId, ct);
+                t.UserId == userId)
+            .ToTicketDto(context)
+            .FirstOrDefaultAsync(ct);
 
         if (ticket is null)
             return NotFound();
 
-        if (!ticket.IsValidated ||
+        if (ticket.IsExpired ||
+            !ticket.IsValidated ||
             ticket.ValidFrom is null ||
             ticket.ValidFrom > now ||
             ticket.ValidTo is null ||
@@ -292,7 +295,9 @@ public record VerifyQrRequest(string Token);
 
         var ticket = await context.Tickets
             .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == ticketId, ct);
+            .Where(t => t.Id == ticketId)
+            .ToTicketDto(context)
+            .FirstOrDefaultAsync(ct);
 
         if (ticket is null)
         {
@@ -300,6 +305,15 @@ public record VerifyQrRequest(string Token);
             {
                 isValid = false,
                 status = "NotFound"
+            });
+        }
+
+        if (ticket.IsExpired)
+        {
+            return Ok(new
+            {
+                isValid = false,
+                status = "Expired"
             });
         }
 

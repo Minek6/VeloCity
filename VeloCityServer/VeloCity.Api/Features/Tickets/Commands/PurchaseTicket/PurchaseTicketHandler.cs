@@ -1,18 +1,16 @@
-
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using VeloCity.Api.Common.Exceptions;
 using VeloCity.Api.Common.Interfaces;
 using VeloCity.Api.Models;
 using VeloCity.Api.Models.Data;
+using VeloCity.Api.Features.Tickets.Services;
 
 namespace VeloCity.Api.Features.Tickets.Commands.PurchaseTicket;
 
 public class PurchaseTicketHandler(
     ApplicationDbContext context,
-    IUserContext userContext,
-    IConfiguration configuration
+    IUserContext userContext
 ) : IRequestHandler<PurchaseTicketCommand, int>
 {
     public async Task<int> Handle(
@@ -152,24 +150,46 @@ public class PurchaseTicketHandler(
                 }
             ).ToListAsync(ct);
 
-            bool validTimedPair = timedStops.Any(start =>
-                start.StopId == request.StartStopId.Value &&
-                timedStops.Any(end =>
-                    end.StopId == request.EndStopId.Value &&
-                    start.Sequence < end.Sequence &&
-                    start.DepartureTime <= end.ArrivalTime));
+            var validPairs = (
+                from start in timedStops
+                from end in timedStops
 
-            if (!validTimedPair)
-                throw new AppException(
-                    "No valid scheduled departure for selected stops.");
+                where start.StopId == request.StartStopId.Value
+                    && end.StopId == request.EndStopId.Value
+                    && start.Sequence < end.Sequence
+                    && start.DepartureTime <= end.ArrivalTime
 
-            // Historyczne kursy dopuszczamy wyłącznie
-            // w skonfigurowanym trybie demonstracyjnym.
-            if (configuration["Timetable:Mode"] != "Demo")
+                select new
+                {
+                    start.DepartureTime,
+                    end.ArrivalTime
+                }
+            ).ToList();
+
+            if (validPairs.Count == 0)
             {
-                if (serviceDate < DateOnly.FromDateTime(DateTime.Today))
-                    throw new AppException(
-                        "Cannot purchase a ticket for a past trip.");
+                throw new AppException(
+                    "Nie znaleziono poprawnego połączenia.");
+            }
+
+            if (validPairs.Count > 1)
+            {
+                throw new AppException(
+                    "Nie można jednoznacznie określić " +
+                    "wybranego połączenia.");
+            }
+
+            var departureAt = TicketJourneyTime.GetJourneyTime(
+                serviceDate,
+                validPairs[0].DepartureTime);
+
+            var localNow = TicketJourneyTime.GetWarsawNow();
+
+            if (departureAt <= localNow)
+            {
+                throw new AppException(
+                    "Nie można kupić biletu na kurs, " +
+                    "który już odjechał.");
             }
         }
 

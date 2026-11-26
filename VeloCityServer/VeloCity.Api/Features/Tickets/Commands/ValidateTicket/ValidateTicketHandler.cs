@@ -5,6 +5,8 @@ using Microsoft.Extensions.Configuration;
 using VeloCity.Api.Common.Exceptions;
 using VeloCity.Api.Common.Interfaces;
 using VeloCity.Api.Models.Data;
+using VeloCity.Api.Features.Tickets.DTOs;
+using VeloCity.Api.Features.Tickets.Services;
 
 namespace VeloCity.Api.Features.Tickets.Commands.ValidateTicket;
 
@@ -51,30 +53,36 @@ public class ValidateTicketHandler(
             throw new AppException(
                 "Invalid or inactive vehicle.", 400);
 
-        var isDemo =
-            configuration["Timetable:Mode"] == "Demo";
-
-        if (ticket.ServiceDate.HasValue && !isDemo)
+        if (ticket.ScheduledTripId.HasValue)
         {
-            // Data lokalna dla komunikacji miejskiej w Polsce.
-            var polishTimeZone =
-                TimeZoneInfo.FindSystemTimeZoneById(
-                    "Europe/Warsaw");
+            var ticketDetails = await context.Tickets
+                .AsNoTracking()
+                .Where(t => t.Id == ticket.Id)
+                .ToTicketDto(context)
+                .FirstAsync(ct);
 
-            var localNow = TimeZoneInfo.ConvertTimeFromUtc(
-                DateTime.UtcNow,
-                polishTimeZone);
-
-            var today = DateOnly.FromDateTime(localNow);
-
-            if (ticket.ServiceDate.Value != today)
+            if (ticketDetails.IsExpired)
+            {
                 throw new AppException(
-                    "Ticket is not for today's service date.", 400);
+                    "Bilet utracił ważność.", 400);
+            }
+
+            var today = DateOnly.FromDateTime(
+                TicketJourneyTime.GetWarsawNow());
+
+            if (!ticket.ServiceDate.HasValue ||
+                ticket.ServiceDate.Value > today)
+            {
+                throw new AppException(
+                    "Nie można jeszcze skasować tego biletu.", 400);
+            }
         }
 
         var now = DateTime.UtcNow;
 
-        
+        var isDemo =
+            configuration["Timetable:Mode"] == "Demo";
+
         var duration = ticket.TicketType.DurationInMinutes;
 
         if (duration <= 0)

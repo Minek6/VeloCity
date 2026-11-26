@@ -45,7 +45,7 @@ const PassengerDashboard = ({ navigation }: PassengerDashboardProps) => {
         setVehicles(vehiclesResponse ?? []);
 
         const historyResponse = await apiService.getTicketHistory(1, 100);
-        setPurchasedTickets(historyResponse.items.filter(ticket => !ticket.isValidated));
+        setPurchasedTickets(historyResponse.items.filter(ticket => !ticket.isValidated && !ticket.isExpired));
         
       } catch (error) {
         console.error('Błąd podczas pobierania danych pulpitu:', error);
@@ -145,7 +145,7 @@ const handleActivateTicket = async () => {
     ]);
 
     setPurchasedTickets(
-      historyResponse.items.filter(ticket => !ticket.isValidated)
+      historyResponse.items.filter(ticket => !ticket.isValidated && !ticket.isExpired)
     );
     setActiveTicket(activeResponse ?? []);
 
@@ -400,6 +400,14 @@ const handleActivateTicket = async () => {
               onPress={() => navigation.navigate('PurchaseTicket')}
             >
               <Text style={styles.buttonText}>🎫 Kup nowy bilet</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.historyButton}
+              onPress={() => navigation.navigate('TicketHistory')}
+            >
+              <Text style={styles.historyButtonText}>
+                Historia biletów
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -666,6 +674,20 @@ const styles = StyleSheet.create({
   selectedVehicle: {
     borderColor: '#346699',
     backgroundColor: '#EAF2FA',
+  },
+  historyButton: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#346699',
+    borderRadius: 14,
+    padding: 16,
+    marginTop: 12,
+    alignItems: 'center',
+  },
+  historyButtonText: {
+    color: '#346699',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

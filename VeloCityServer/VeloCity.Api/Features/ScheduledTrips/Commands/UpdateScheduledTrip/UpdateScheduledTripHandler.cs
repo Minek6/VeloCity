@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using VeloCity.Api.Common.Exceptions;
 using VeloCity.Api.Models;
 using VeloCity.Api.Models.Data;
+using VeloCity.Api.Features.ServiceCalendars.Services;
 
 namespace VeloCity.Api.Features.ScheduledTrips
     .Commands.UpdateScheduledTrip;
@@ -41,32 +42,70 @@ public class UpdateScheduledTripHandler(
             throw new ConflictException(
                 "Nie można edytować kursu posiadającego " +
                 "powiązane realizacje.");
-        }
+        }        
 
-        // Sprawdzenie powiązanych biletów.
-        var hasTickets = await context.Tickets
-            .AnyAsync(t =>
-                t.ScheduledTripId == request.Id,
+        var calendar = await context.ServiceCalendars
+            .AsNoTracking()
+            .Include(c => c.Exceptions)
+            .FirstOrDefaultAsync(
+                c => c.Id == request.ServiceCalendarId,
                 ct);
 
-        if (hasTickets)
-        {
-            throw new ConflictException(
-                "Nie można edytować kursu, " +
-                "do którego przypisano bilety.");
-        }
-
-        var calendarExists = await context.ServiceCalendars
-            .AnyAsync(c =>
-                c.Id == request.ServiceCalendarId,
-                ct);
-
-        if (!calendarExists)
+        if (calendar is null)
         {
             throw new NotFoundException(
                 "ServiceCalendar",
                 request.ServiceCalendarId);
         }
+
+        var ticketDates = await context.Tickets
+            .Where(t => t.ScheduledTripId == request.Id)
+            .Select(t => t.ServiceDate)
+            .Distinct()
+            .ToListAsync(ct);
+
+        if (trip.ServiceCalendarId != request.ServiceCalendarId)
+            {
+                var warsawNow = TimeZoneInfo
+                    .ConvertTimeBySystemTimeZoneId(
+                        DateTimeOffset.UtcNow,
+                        "Europe/Warsaw");
+
+                var today = DateOnly.FromDateTime(
+                    warsawNow.DateTime);
+
+                var isOvernightTrip = trip.StopTimes.Any(st =>
+                    st.ArrivalTime >= TimeSpan.FromHours(24) ||
+                    st.DepartureTime >= TimeSpan.FromHours(24));
+
+                var earliestProtectedDate = isOvernightTrip
+                    ? today.AddDays(-1)
+                    : today;
+
+                foreach (var ticketDate in ticketDates)
+                {
+                    if (!ticketDate.HasValue)
+                    {
+                        throw new ConflictException(
+                            "Nie można zmienić kalendarza. " +
+                            "Powiązany bilet nie posiada daty podróży.");
+                    }
+
+                    // Pomijamy zakończone dni kursowania.
+                    if (ticketDate.Value < earliestProtectedDate)
+                        continue;
+
+                    if (!ServiceCalendarHelper.IsOperating(
+                            calendar,
+                            ticketDate.Value))
+                    {
+                        throw new ConflictException(
+                            "Nie można zmienić kalendarza, " +
+                            "ponieważ istnieją zakupione bilety na dzień " +
+                            $"{ticketDate.Value:dd.MM.yyyy}.");
+                    }
+                }
+            }
 
         var routeStops = trip.Route.RouteStops
             .OrderBy(rs => rs.Sequence)
@@ -120,6 +159,28 @@ public class UpdateScheduledTripHandler(
 
         var existingTimes = trip.StopTimes
             .ToDictionary(st => st.RouteStopId);
+
+        if (ticketDates.Count > 0)
+        {
+            var timesChanged =
+                request.StopTimes.Count != existingTimes.Count ||
+
+                request.StopTimes.Any(st =>
+                    !existingTimes.TryGetValue(
+                        st.RouteStopId,
+                        out var existing) ||
+
+                    existing.ArrivalTime != st.ArrivalTime ||
+
+                    existing.DepartureTime != st.DepartureTime);
+
+            if (timesChanged)
+            {
+                throw new ConflictException(
+                    "Nie można zmienić godzin kursu, " +
+                    "ponieważ istnieją powiązane bilety.");
+            }
+        }
 
         foreach (var stopTime in request.StopTimes)
         {

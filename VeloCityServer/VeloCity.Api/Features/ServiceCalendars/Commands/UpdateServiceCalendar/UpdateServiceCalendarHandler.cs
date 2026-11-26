@@ -1,7 +1,9 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using VeloCity.Api.Common.Exceptions;
+using VeloCity.Api.Models;
 using VeloCity.Api.Models.Data;
+using VeloCity.Api.Features.ServiceCalendars.Services;
 
 namespace VeloCity.Api.Features.ServiceCalendars
     .Commands.UpdateServiceCalendar;
@@ -15,6 +17,7 @@ public class UpdateServiceCalendarHandler(
         CancellationToken ct)
     {
         var calendar = await context.ServiceCalendars
+            .Include(c => c.Exceptions)
             .FirstOrDefaultAsync(
                 c => c.Id == request.Id,
                 ct);
@@ -25,53 +28,132 @@ public class UpdateServiceCalendarHandler(
                 "ServiceCalendar", request.Id);
         }
 
-        // Sprawdzenie, czy zmieniają się dni lub zakres dat.
-        var scheduleChanged =
-            calendar.ValidFrom != request.ValidFrom ||
-            calendar.ValidTo != request.ValidTo ||
-            calendar.Monday != request.Monday ||
-            calendar.Tuesday != request.Tuesday ||
-            calendar.Wednesday != request.Wednesday ||
-            calendar.Thursday != request.Thursday ||
-            calendar.Friday != request.Friday ||
-            calendar.Saturday != request.Saturday ||
-            calendar.Sunday != request.Sunday;
+        // Czy zmiana jedynie rozszerza kursowanie?
+        var isOnlyExpansion =
+            request.ValidFrom <= calendar.ValidFrom &&
+            request.ValidTo >= calendar.ValidTo &&
 
-        if (scheduleChanged)
+            (!calendar.Monday || request.Monday) &&
+            (!calendar.Tuesday || request.Tuesday) &&
+            (!calendar.Wednesday || request.Wednesday) &&
+            (!calendar.Thursday || request.Thursday) &&
+            (!calendar.Friday || request.Friday) &&
+            (!calendar.Saturday || request.Saturday) &&
+            (!calendar.Sunday || request.Sunday);
+
+        // Sprawdzamy powiązania wyłącznie wtedy,
+        // gdy zmiana może ograniczyć kursowanie.
+        if (!isOnlyExpansion)
         {
-            var hasExecutedTrips = await context.ScheduledTrips
-                .AnyAsync(st =>
-                    st.ServiceCalendarId == request.Id &&
-                    st.Trips.Any(),
-                    ct);
-
-            if (hasExecutedTrips)
+            var proposedCalendar = new ServiceCalendar
             {
-                throw new ConflictException(
-                    "Nie można zmienić dni kursowania kalendarza " +
-                    "posiadającego realizacje kursów.");
+                ValidFrom = request.ValidFrom,
+                ValidTo = request.ValidTo,
+
+                Monday = request.Monday,
+                Tuesday = request.Tuesday,
+                Wednesday = request.Wednesday,
+                Thursday = request.Thursday,
+                Friday = request.Friday,
+                Saturday = request.Saturday,
+                Sunday = request.Sunday,
+
+                Exceptions = calendar.Exceptions
+            };
+
+            var warsawNow = TimeZoneInfo
+                .ConvertTimeBySystemTimeZoneId(
+                    DateTimeOffset.UtcNow,
+                    "Europe/Warsaw");
+
+            var today = DateOnly.FromDateTime(
+                warsawNow.DateTime);
+
+            var yesterday = today.AddDays(-1);
+
+            var midnight = TimeSpan.FromHours(24);
+
+            var scheduledTrips = context.ScheduledTrips
+                .Where(st =>
+                    st.ServiceCalendarId == calendar.Id);
+
+            // Bilety na bieżące i przyszłe podróże.
+            // Uwzględniamy również wczorajsze kursy nocne.
+            var ticketDates = await (
+                from ticket in context.Tickets
+                join trip in scheduledTrips
+                    on ticket.ScheduledTripId
+                    equals (int?)trip.Id
+
+                where
+                    ticket.ServiceDate == null ||
+
+                    ticket.ServiceDate >= today ||
+
+                    (ticket.ServiceDate == yesterday &&
+                     trip.StopTimes.Any(st =>
+                         st.ArrivalTime >= midnight ||
+                         st.DepartureTime >= midnight))
+
+                select ticket.ServiceDate
+            )
+            .Distinct()
+            .ToListAsync(ct);
+
+            foreach (var date in ticketDates)
+            {
+                if (!date.HasValue)
+                {
+                    throw new ConflictException(
+                        "Powiązany bilet nie posiada " +
+                        "daty podróży.");
+                }
+
+                if (!ServiceCalendarHelper.IsOperating(
+                        proposedCalendar,
+                        date.Value))
+                {
+                    throw new ConflictException(
+                        "Nie można zmienić kalendarza. " +
+                        "Istnieją zakupione bilety na dzień " +
+                        $"{date.Value:dd.MM.yyyy}.");
+                }
             }
 
-            var scheduledTripIds = context.ScheduledTrips
-                .Where(st =>
-                    st.ServiceCalendarId == request.Id)
-                .Select(st => st.Id);
+            // Sprawdzenie bieżących i przyszłych
+            // realizacji kursów.
+            var tripDates = await (
+                from scheduledTrip in scheduledTrips
+                from trip in scheduledTrip.Trips
 
-            var hasTickets = await context.Tickets
-                .AnyAsync(t =>
-                    t.ScheduledTripId.HasValue &&
-                    scheduledTripIds.Contains(
-                        t.ScheduledTripId.Value),
-                    ct);
+                where
+                    trip.Date >= today ||
 
-            if (hasTickets)
+                    (trip.Date == yesterday &&
+                     scheduledTrip.StopTimes.Any(st =>
+                         st.ArrivalTime >= midnight ||
+                         st.DepartureTime >= midnight))
+
+                select trip.Date
+            )
+            .Distinct()
+            .ToListAsync(ct);
+
+            foreach (var date in tripDates)
             {
-                throw new ConflictException(
-                    "Nie można zmienić dni kursowania kalendarza, " +
-                    "ponieważ istnieją powiązane bilety.");
+                if (!ServiceCalendarHelper.IsOperating(
+                        proposedCalendar,
+                        date))
+                {
+                    throw new ConflictException(
+                        "Nie można zmienić kalendarza. " +
+                        "Istnieje realizacja kursu na dzień " +
+                        $"{date:dd.MM.yyyy}.");
+                }
             }
         }
 
+        // Zapisanie nowych ustawień kalendarza.
         calendar.Name = request.Name.Trim();
 
         calendar.ValidFrom = request.ValidFrom;

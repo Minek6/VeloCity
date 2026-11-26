@@ -22,18 +22,21 @@ public class GetMyActiveTicketsHandler(
 
         var now = DateTime.UtcNow;
 
-        return await context.Tickets
+        var tickets = await context.Tickets
             .AsNoTracking()
             .Where(t =>
                 t.UserId == userId &&
                 t.IsValidated &&
-                t.ValidFrom != null && 
+                t.ValidFrom != null &&
                 t.ValidFrom <= now &&
-                t.ValidTo != null && 
-                t.ValidTo > now
-                )
+                t.ValidTo != null &&
+                t.ValidTo > now)
             .OrderBy(t => t.ValidTo)
             .ToTicketDto(context)
             .ToListAsync(ct);
+
+        return tickets
+            .Where(t => !t.IsExpired)
+            .ToList();
     }
 }

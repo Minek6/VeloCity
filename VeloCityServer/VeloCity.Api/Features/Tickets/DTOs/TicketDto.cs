@@ -1,3 +1,4 @@
+using VeloCity.Api.Features.Tickets.Services;
 
 namespace VeloCity.Api.Features.Tickets.DTOs;
 
@@ -22,4 +23,33 @@ public record TicketDto(
     string? LineNumber = null,
     TimeSpan? DepartureTime = null,
     TimeSpan? ArrivalTime = null
-);
+)
+{
+    public bool HasJourneyEnded
+    {
+        get
+        {
+            if (!ScheduledTripId.HasValue)
+                return false;
+
+            if (!ServiceDate.HasValue ||
+                !ArrivalTime.HasValue)
+            {
+                return true;
+            }
+
+            var arrivalAt =
+                TicketJourneyTime.GetJourneyTime(
+                    ServiceDate.Value,
+                    ArrivalTime.Value);
+
+            return arrivalAt <=
+                TicketJourneyTime.GetWarsawNow();
+        }
+    }
+
+    public bool IsExpired =>
+        HasJourneyEnded ||
+        (ValidTo.HasValue &&
+         ValidTo.Value <= DateTime.UtcNow);
+}

@@ -17,6 +17,8 @@ export interface TicketDto {
   lineNumber?: string | null;
   departureTime?: string | null;
   arrivalTime?: string | null;
+  isExpired: boolean;
+  hasJourneyEnded: boolean;
 }
 
 export interface TicketTypeDto {

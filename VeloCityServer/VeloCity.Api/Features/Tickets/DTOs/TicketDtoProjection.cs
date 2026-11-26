@@ -1,4 +1,3 @@
-
 using Microsoft.EntityFrameworkCore;
 using VeloCity.Api.Models;
 using VeloCity.Api.Models.Data;
@@ -21,62 +20,70 @@ public static class TicketDtoProjection
             t.VehicleId,
             t.IsValidated,
 
-            // Powiązanie z kursem
+            // ScheduledTripId
             t.ScheduledTripId,
 
+            // ExternalRunId
             context.ScheduledTrips
                 .Where(st => st.Id == t.ScheduledTripId)
                 .Select(st => st.ExternalRunId)
                 .FirstOrDefault(),
 
+            // ServiceDate
             t.ServiceDate,
 
-            // Przystanek początkowy
+            // StartStopId
             t.StartStopId,
 
+            // StartStopName
             context.Stops
                 .Where(s => s.Id == t.StartStopId)
                 .Select(s => s.Name)
                 .FirstOrDefault(),
 
-            // Przystanek docelowy
+            // EndStopId
             t.EndStopId,
 
+            // EndStopName
             context.Stops
                 .Where(s => s.Id == t.EndStopId)
                 .Select(s => s.Name)
                 .FirstOrDefault(),
 
-            // Tymczasowe oznaczenie linii 6.
-            // Przy imporcie kolejnych linii zastąpimy
-            // to odczytem numeru linii z modelu Line.
+            // LineNumber
             context.ScheduledTrips
-                .Where(st =>
-                    st.Id == t.ScheduledTripId &&
-                    st.Route.LineId == 8)
-                .Select(st => "6")
+                .Where(st => st.Id == t.ScheduledTripId)
+                .Select(st => st.Route.Line.Name)
                 .FirstOrDefault(),
 
-            // Godzina odjazdu
+            // DepartureTime
             (
                 from sst in context.ScheduledStopTimes
                 join rs in context.RouteStops
                     on sst.RouteStopId equals rs.Id
+
                 where sst.ScheduledTripId == t.ScheduledTripId
-                      && rs.StopId == t.StartStopId
+                    && rs.StopId == t.StartStopId
+
                 orderby rs.Sequence
+
                 select (TimeSpan?)sst.DepartureTime
+
             ).FirstOrDefault(),
 
-            // Godzina przyjazdu
+            // ArrivalTime
             (
                 from sst in context.ScheduledStopTimes
                 join rs in context.RouteStops
                     on sst.RouteStopId equals rs.Id
+
                 where sst.ScheduledTripId == t.ScheduledTripId
-                      && rs.StopId == t.EndStopId
-                orderby rs.Sequence
+                    && rs.StopId == t.EndStopId
+
+                orderby sst.ArrivalTime descending
+
                 select (TimeSpan?)sst.ArrivalTime
+
             ).FirstOrDefault()
         ));
     }

@@ -8,6 +8,7 @@ import RegisterScreen from '../screens/RegisterScreen';
 import PurchaseTicketScreen from '../screens/PurchaseTicketScreen';
 import { useAuthStore } from '../store/useAuthStore';
 import MainTabNavigator from './MainTabNavigator';
+import TicketHistoryScreen from '../screens/TicketHistoryScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -21,6 +22,7 @@ function RootNavigator(): React.JSX.Element {
           <>
             <Stack.Screen name="Main" component={MainTabNavigator} />
             <Stack.Screen name="PurchaseTicket" component={PurchaseTicketScreen} />
+            <Stack.Screen name="TicketHistory" component={TicketHistoryScreen} />
           </>
          ) : (
           <>
