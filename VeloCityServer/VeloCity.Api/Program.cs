@@ -130,6 +130,6 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-DemoConnectionEndpoints.Map(app);
+//DemoConnectionEndpoints.Map(app);
 
 app.Run();

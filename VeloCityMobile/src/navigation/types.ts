@@ -1,17 +1,6 @@
-export type SelectedConnection = {
-  externalRunId: number;
-  externalVariantId: number;
-  lineNumber: string;
-  fromStopId: number;
-  fromStopName: string;
-  toStopId: number;
-  toStopName: string;
-  departureTime: string;
-  arrivalTime: string;
-  durationMinutes: number;
-  scheduledTripId: number;
-  serviceDate: string;
-};
+import type {SelectedConnection} from '../types/connections';
+
+export type {SelectedConnection} from '../types/connections';
 
 export type RootStackParamList = {
   Login: undefined;

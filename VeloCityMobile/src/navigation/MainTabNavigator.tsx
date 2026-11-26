@@ -4,7 +4,6 @@ import Icon, { IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from './types';
-import { getBaseUrl } from '../api/config';
 import DashboardScreen from '../screens/DashboardScreen';
 import RoutesScreen from '../screens/RoutesScreen';
 import WalletTabNavigator from '../navigation/WalletTabNavigator'; 
@@ -21,8 +20,7 @@ function ConnectionSearchTab(): React.JSX.Element {
 
   return (
     <ConnectionSearchScreen
-      apiBaseUrl={getBaseUrl()}
-      onSelectConnection={(connection) => {
+      onSelectConnection={connection => {
         navigation.navigate('PurchaseTicket', {
           connection,
         });

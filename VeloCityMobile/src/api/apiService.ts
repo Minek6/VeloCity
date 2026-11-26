@@ -22,7 +22,9 @@ import type {
   PaginatedList, 
   TicketVerificationResponse,
   MapStopDto,
-  VerifyQrResponse
+  VerifyQrResponse,
+  ConnectionStop,
+  ConnectionSearchResponse,
 } from '../types';
 
 class ApiService {
@@ -301,6 +303,48 @@ async verifyTicketQr(token: string): Promise<VerifyQrResponse> {
     });
   }
 
+  async getConnectionStops(): Promise<ConnectionStop[]> {
+    const stops: ConnectionStop[] = [];
+
+    let pageNumber = 1;
+    let hasNextPage = true;
+
+    while (hasNextPage) {
+      const response = await this.request<{
+        items: ConnectionStop[];
+        hasNextPage: boolean;
+      }>(
+        `/stops?PageNumber=${pageNumber}&PageSize=100`,
+        {method: 'GET'},
+      );
+
+      stops.push(...response.items);
+
+      hasNextPage = response.hasNextPage;
+      pageNumber++;
+    }
+
+    return stops;
+  }
+
+  async searchConnections(
+    fromStopId: number,
+    toStopId: number,
+    date: string,
+    time: string,
+  ): Promise<ConnectionSearchResponse> {
+    const endpoint =
+      '/api/connections/search' +
+      `?fromStopId=${fromStopId}` +
+      `&toStopId=${toStopId}` +
+      `&date=${encodeURIComponent(date)}` +
+      `&time=${encodeURIComponent(time)}`;
+
+    return await this.request<ConnectionSearchResponse>(
+      endpoint,
+      {method: 'GET'},
+    );
+  }
 }
 
 export default new ApiService();
