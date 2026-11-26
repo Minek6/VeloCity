@@ -12,6 +12,7 @@ using VeloCity.Api.Features.Stops.Queries.GetStops;
 using VeloCity.Api.Features.Stops.Queries.GetMapStops;
 using VeloCity.Api.Features.Stops.Queries.GetStopLines;
 using VeloCity.Api.Features.Stops.Commands.ActivateStop;
+using VeloCity.Api.Features.Stops.Queries.GetStopArrivals;
 using VeloCity.Api.Models.Enums;
 
 namespace VeloCity.Api.Controllers;
@@ -67,6 +68,7 @@ public class StopsController(IMediator mediator) : ControllerBase
         return Ok(result);
     }
 
+    // no auth get stop lines
     [HttpGet("{id:int}/lines")]
     public async Task<ActionResult<List<StopLineDto>>> GetStopLines(
         int id,
@@ -78,6 +80,19 @@ public class StopsController(IMediator mediator) : ControllerBase
         );
 
         return Ok(lines);
+    }
+
+    //get stop arrivals
+    [HttpGet("{id:int}/arrivals")]
+    public async Task<ActionResult<List<StopArrivalDto>>> GetStopArrivals(
+        int id,
+        CancellationToken ct)
+    {
+        var result = await mediator.Send(
+            new GetStopArrivalsQuery(id),
+            ct);
+
+        return Ok(result);
     }
 
     // ADMIN create stop

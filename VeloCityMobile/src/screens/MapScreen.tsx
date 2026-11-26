@@ -17,6 +17,7 @@ import {
 
 import apiService from '../api/apiService';
 import type {MapStopDto} from '../types/map';
+import StopArrivalsPanel from '../components/StopArrivalsPanel';
 
 const NOWY_SACZ = {
   longitude: 20.697,
@@ -177,21 +178,11 @@ export default function MapScreen() {
       </Map>
 
       {selectedStop && (
-        <View style={styles.stopInfo}>
-          <Text style={styles.stopName}>
-            🚏 {selectedStop.name}
-          </Text>
-
-          <Text>
-            ID przystanku: {selectedStop.id}
-          </Text>
-
-          <Pressable onPress={() => setSelectedStop(null)}>
-            <Text style={styles.closeButton}>
-              Zamknij
-            </Text>
-          </Pressable>
-        </View>
+        <StopArrivalsPanel
+          key={selectedStop.id}
+          stop={selectedStop}
+          onClose={() => setSelectedStop(null)}
+        />
       )}
 
       {loading && (

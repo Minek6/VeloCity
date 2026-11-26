@@ -25,6 +25,7 @@ import type {
   VerifyQrResponse,
   ConnectionStop,
   ConnectionSearchResponse,
+  StopArrivalDto,
 } from '../types';
 
 class ApiService {
@@ -301,6 +302,15 @@ async verifyTicketQr(token: string): Promise<VerifyQrResponse> {
     return await this.request<MapStopDto[]>('/stops/map', {
       method: 'GET',
     });
+  }
+
+  async getStopArrivals(
+    stopId: number,
+  ): Promise<StopArrivalDto[]> {
+    return await this.request<StopArrivalDto[]>(
+      `/stops/${stopId}/arrivals`,
+      {method: 'GET'},
+    );
   }
 
   async getConnectionStops(): Promise<ConnectionStop[]> {

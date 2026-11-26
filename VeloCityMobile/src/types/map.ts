@@ -4,3 +4,15 @@ export interface MapStopDto {
   latitude: number;
   longitude: number;
 }
+
+export interface StopArrivalDto {
+  scheduledTripId: number;
+  routeStopId: number;
+  lineNumber: string;
+  destinationName: string;
+  isTerminal: boolean;
+  serviceDate: string;
+  arrivalAt: string;
+  arrivalTime: string;
+  minutesUntilArrival: number;
+}
