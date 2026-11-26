@@ -407,7 +407,7 @@ public sealed class UsersViewModel(
             DetailsErrorMessage =
                 "Sesja administratora wygasła.";
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
             DetailsErrorMessage =
                 $"Nie udało się zmienić salda. Konto użytkownika nie aktywne.";

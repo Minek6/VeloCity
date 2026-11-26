@@ -353,6 +353,7 @@ public sealed class ScheduledTripsViewModel(
             if (editingTripId.HasValue)
             {
                 var updateRequest = new UpdateScheduledTripDto(
+                    request.ServiceCalendarId,
                     request.StopTimes);
 
                 await scheduledTripsApiService.UpdateAsync(

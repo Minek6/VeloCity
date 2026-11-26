@@ -56,6 +56,18 @@ public class UpdateScheduledTripHandler(
                 "do którego przypisano bilety.");
         }
 
+        var calendarExists = await context.ServiceCalendars
+            .AnyAsync(c =>
+                c.Id == request.ServiceCalendarId,
+                ct);
+
+        if (!calendarExists)
+        {
+            throw new NotFoundException(
+                "ServiceCalendar",
+                request.ServiceCalendarId);
+        }
+
         var routeStops = trip.Route.RouteStops
             .OrderBy(rs => rs.Sequence)
             .ToList();
@@ -141,6 +153,7 @@ public class UpdateScheduledTripHandler(
                     });
             }
         }
+        trip.ServiceCalendarId = request.ServiceCalendarId;
 
         await context.SaveChangesAsync(ct);
     }

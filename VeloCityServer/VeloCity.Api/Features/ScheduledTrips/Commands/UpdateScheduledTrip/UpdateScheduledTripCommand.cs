@@ -7,5 +7,6 @@ namespace VeloCity.Api.Features.ScheduledTrips
 
 public record UpdateScheduledTripCommand(
     int Id,
+    int ServiceCalendarId,
     List<CreateScheduledStopTimeDto> StopTimes
 ) : IRequest;

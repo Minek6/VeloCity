@@ -11,6 +11,10 @@ public class UpdateScheduledTripValidator
         RuleFor(x => x.Id)
             .GreaterThan(0);
 
+        RuleFor(x => x.ServiceCalendarId)
+            .GreaterThan(0)
+            .WithMessage("Wybierz poprawny kalendarz.");
+
         RuleFor(x => x.StopTimes)
             .NotNull()
             .NotEmpty()

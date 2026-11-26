@@ -106,6 +106,7 @@ public class ScheduledTripsController(IMediator mediator) : ControllerBase
         await mediator.Send(
             new UpdateScheduledTripCommand(
                 id,
+                request.ServiceCalendarId,
                 request.StopTimes),
             ct);
 
@@ -135,6 +136,7 @@ public class ScheduledTripsController(IMediator mediator) : ControllerBase
 }
 
 public record UpdateScheduledTripRequest(
+    int ServiceCalendarId,
     List<CreateScheduledStopTimeDto> StopTimes
 );
 
