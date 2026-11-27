@@ -12,11 +12,11 @@ namespace VeloCity.Api.Controllers;
 
 [ApiController]
 [Route("[controller]")]
-//[Authorize(Roles = nameof(UserRole.Admin))]
+[Authorize(Roles = nameof(UserRole.Admin))]
 public class DashboardController(IMediator mediator)
     : ControllerBase
 {
-    
+    //admin only, get ticket sales chart
     [HttpGet("ticket-sales")]
     [ProducesResponseType(
         typeof(List<DailyTicketSalesDto>),
@@ -31,6 +31,7 @@ public class DashboardController(IMediator mediator)
         return Ok(result);
     }
 
+    //admin only, get dashboard stats
     [HttpGet("stats")]
     [ProducesResponseType(
         typeof(DashboardStatsDto),
@@ -43,6 +44,7 @@ public class DashboardController(IMediator mediator)
         return Ok(result);
     }
 
+    //admin only, get ticket sales report
     [HttpGet("ticket-sales/report")]
     [ProducesResponseType(
         typeof(List<DailyTicketSalesDto>),
@@ -65,6 +67,7 @@ public class DashboardController(IMediator mediator)
         return Ok(result);
     }
 
+    //admin only, get ticket type sales ranking
     [HttpGet("ticket-sales/ranking")]
     [ProducesResponseType(
         typeof(List<TicketTypeSalesDto>),
@@ -86,6 +89,7 @@ public class DashboardController(IMediator mediator)
         return Ok(result);
     }
 
+    //admin only, get system health
     [HttpGet("system-health")]
     [ProducesResponseType(
         typeof(SystemHealthDto),

@@ -14,6 +14,7 @@ using VeloCity.Api.Features.Routes.Commands.DeleteRoute;
 using VeloCity.Api.Features.Routes.Queries.PreviewRouteGeometry;
 using VeloCity.Api.Features.Routes.Commands.GenerateRouteGeometry;
 using VeloCity.Api.Features.Routes.Queries.GetRouteGeometry;
+using VeloCity.Api.Features.Routes.Queries.GetRouteGeometryStatus;
 using VeloCity.Api.Models.Enums;
 
 
@@ -82,6 +83,21 @@ public class RoutesController(IMediator mediator) : ControllerBase
     {
         var result = await mediator.Send(
             new GenerateRouteGeometryCommand(id),
+            ct);
+
+        return Ok(result);
+    }
+
+    // admin only, get route geometry status
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpGet("{id:int}/geometry/status")]
+    public async Task<ActionResult<RouteGeometryStatusDto>>
+        GetRouteGeometryStatus(
+            int id,
+            CancellationToken ct)
+    {
+        var result = await mediator.Send(
+            new GetRouteGeometryStatusQuery(id),
             ct);
 
         return Ok(result);

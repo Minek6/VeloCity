@@ -194,4 +194,60 @@ public sealed class RoutesApiService(
                 response.StatusCode);
         }
     }
+
+    public async Task<RouteGeometryStatusDto>
+        GetGeometryStatusAsync(int routeId)
+    {
+        using var client =
+            await apiClientFactory.CreateAsync();
+
+        return await client
+            .GetFromJsonAsync<RouteGeometryStatusDto>(
+                $"Routes/{routeId}/geometry/status")
+
+            ?? throw new InvalidOperationException(
+                "API nie zwróciło statusu geometrii.");
+    }
+
+    public async Task<RouteGeometryDto>
+        PreviewGeometryAsync(int routeId)
+    {
+        using var client =
+            await apiClientFactory.CreateAsync();
+
+        return await client
+            .GetFromJsonAsync<RouteGeometryDto>(
+                $"Routes/{routeId}/geometry/preview")
+
+            ?? throw new InvalidOperationException(
+                "API nie zwróciło geometrii.");
+    }
+
+    public async Task<RouteGeometryDto>
+        GenerateGeometryAsync(int routeId)
+    {
+        using var client =
+            await apiClientFactory.CreateAsync();
+
+        using var response = await client.PostAsync(
+            $"Routes/{routeId}/geometry/generate",
+            content: null);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content
+                .ReadAsStringAsync();
+
+            throw new HttpRequestException(
+                $"API error {(int)response.StatusCode}: {error}",
+                null,
+                response.StatusCode);
+        }
+
+        return await response.Content
+            .ReadFromJsonAsync<RouteGeometryDto>()
+
+            ?? throw new InvalidOperationException(
+                "API nie zwróciło geometrii.");
+    }
 }
