@@ -11,6 +11,9 @@ using VeloCity.Api.Features.Routes.Queries.GetRouteDetails;
 using VeloCity.Api.Features.Routes.Commands.UpdateRouteStopSequence;
 using VeloCity.Api.Features.Routes.Commands.UpdateRoute;
 using VeloCity.Api.Features.Routes.Commands.DeleteRoute;
+using VeloCity.Api.Features.Routes.Queries.PreviewRouteGeometry;
+using VeloCity.Api.Features.Routes.Commands.GenerateRouteGeometry;
+using VeloCity.Api.Features.Routes.Queries.GetRouteGeometry;
 using VeloCity.Api.Models.Enums;
 
 
@@ -37,6 +40,51 @@ public class RoutesController(IMediator mediator) : ControllerBase
             ct);
 
         return Ok(route);
+    }
+
+    // admin only, preview route geometry
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpGet("{id:int}/geometry/preview")]
+    public async Task<ActionResult<RouteGeometryDto>>
+        PreviewRouteGeometry(
+            int id,
+            CancellationToken ct)
+    {
+        var result = await mediator.Send(
+            new PreviewRouteGeometryQuery(id),
+            ct);
+
+        return Ok(result);
+    }
+
+    // admin only, get route geometry
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpGet("{id:int}/geometry")]
+    public async Task<ActionResult<RouteGeometryDto>>
+        GetRouteGeometry(
+            int id,
+            CancellationToken ct)
+    {
+        var result = await mediator.Send(
+            new GetRouteGeometryQuery(id),
+            ct);
+
+        return Ok(result);
+    }
+
+    // admin only, generate route geometry
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpPost("{id:int}/geometry/generate")]
+    public async Task<ActionResult<RouteGeometryDto>>
+        GenerateRouteGeometry(
+            int id,
+            CancellationToken ct)
+    {
+        var result = await mediator.Send(
+            new GenerateRouteGeometryCommand(id),
+            ct);
+
+        return Ok(result);
     }
 
     // admin only, activate route

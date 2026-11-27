@@ -26,6 +26,7 @@ import type {
   ConnectionStop,
   ConnectionSearchResponse,
   StopArrivalDto,
+  PassengerTripDetailsDto,
 } from '../types';
 
 class ApiService {
@@ -352,6 +353,18 @@ async verifyTicketQr(token: string): Promise<VerifyQrResponse> {
 
     return await this.request<ConnectionSearchResponse>(
       endpoint,
+      {method: 'GET'},
+    );
+  }
+
+  async getPassengerTripDetails(
+    scheduledTripId: number,
+    serviceDate: string,
+  ): Promise<PassengerTripDetailsDto> {
+
+    return await this.request<PassengerTripDetailsDto>(
+      `/scheduled-trips/${scheduledTripId}/passenger-details` +
+      `?serviceDate=${encodeURIComponent(serviceDate)}`,
       {method: 'GET'},
     );
   }

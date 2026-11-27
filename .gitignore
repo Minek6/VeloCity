@@ -279,3 +279,6 @@ FakesAssemblies/
 
 #Ignore APK
 *.apk
+
+# OSRM map data
+osrm-data/

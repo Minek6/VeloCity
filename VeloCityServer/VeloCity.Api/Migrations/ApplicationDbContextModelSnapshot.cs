@@ -177,6 +177,16 @@ namespace VeloCity.Api.Migrations
                     b.Property<int?>("ExternalVariantId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("GeometryGeneratedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GeometryInputHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("GeometryJson")
+                        .HasColumnType("jsonb");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 

@@ -13,6 +13,7 @@ using VeloCity.Api.Infrastructure.Identity;
 using VeloCity.Api.Infrastructure.Middleware;
 using VeloCity.Api.Models.Data;
 using VeloCity.Api.Endpoints;
+using VeloCity.Api.Common.Services.Routing;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -112,6 +113,19 @@ builder.Services.AddProblemDetails();
 builder.Services.AddScoped<ICurrencyService, CurrencyService>();
 builder.Services.AddHttpClient<ICurrencyService, CurrencyService>();
 builder.Services.AddSingleton<TicketQrService>();
+
+builder.Services.AddHttpClient<
+    IOsrmRoutingService,
+    OsrmRoutingService>(client =>
+{
+    var baseUrl = builder.Configuration["Osrm:BaseUrl"]
+        ?? throw new InvalidOperationException(
+            "Brak konfiguracji Osrm:BaseUrl.");
+
+    client.BaseAddress = new Uri(baseUrl);
+
+    client.Timeout = TimeSpan.FromSeconds(60);
+});
 
 WebApplication app = builder.Build();
 

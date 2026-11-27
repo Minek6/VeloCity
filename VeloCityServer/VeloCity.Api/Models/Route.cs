@@ -14,6 +14,12 @@ public class Route
 
     public bool IsActive { get; set; } = true;
 
+    public string? GeometryJson { get; set; }
+
+    public string? GeometryInputHash { get; set; }
+
+    public DateTime? GeometryGeneratedAt { get; set; }
+
     public virtual Line Line { get; set; } = null!;
 
     public virtual ICollection<RouteStop> RouteStops { get; set; }

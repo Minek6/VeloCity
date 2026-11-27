@@ -127,6 +127,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasIndex(r => r.ExternalVariantId)
                 .IsUnique()
                 .HasFilter("\"ExternalVariantId\" IS NOT NULL");
+
+            entity.Property(r => r.GeometryJson)
+                .HasColumnType("jsonb");
+
+            entity.Property(r => r.GeometryInputHash)
+                .HasMaxLength(64);
         });
         
         modelBuilder.Entity<ServiceCalendar>(entity =>

@@ -21,7 +21,9 @@ function ConnectionSearchTab(): React.JSX.Element {
   return (
     <ConnectionSearchScreen
       onSelectConnection={connection => {
-        navigation.navigate('PurchaseTicket', {
+        navigation.navigate('ConnectionDetails', {
+          scheduledTripId: connection.scheduledTripId,
+          serviceDate: connection.serviceDate,
           connection,
         });
       }}

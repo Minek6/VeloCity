@@ -12,5 +12,14 @@ services:
     volumes:
       - velocity_data:/var/lib/postgresql
 
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:latest
+    container_name: velocity_osrm
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5055:5000"
+    volumes:
+      - ./osrm-data:/data:ro
+    command: osrm-routed --algorithm mld /data/malopolskie-latest.osrm
 volumes:
   velocity_data:

@@ -16,6 +16,13 @@ export type RootStackParamList = {
   } | undefined;
   TicketHistory: undefined;
   ValidateTicket: {ticketId: number};
+
+  ConnectionDetails: {
+  scheduledTripId: number;
+  serviceDate: string;
+  connection?: SelectedConnection;
+  selectedRouteStopId?: number;
+};
 };
 
 export type MainTabParamList = {

@@ -8,6 +8,7 @@ using VeloCity.Api.Features.ScheduledTrips.Queries.GetAdminScheduledTrips;
 using VeloCity.Api.Features.ScheduledTrips.Commands.CreateScheduledTrip;
 using VeloCity.Api.Features.ScheduledTrips.Commands.UpdateScheduledTrip;
 using VeloCity.Api.Features.ScheduledTrips.Commands.DeleteScheduledTrip;
+using VeloCity.Api.Features.ScheduledTrips.Queries.GetPassengerTripDetails;
 using VeloCity.Api.Models;
 using VeloCity.Api.Models.Enums;
 
@@ -30,6 +31,31 @@ public class ScheduledTripsController(IMediator mediator) : ControllerBase
             new GetScheduledTripDetailsQuery(id), ct);
 
         return Ok(response);
+    }
+
+    //get passenger trip details
+    [AllowAnonymous]
+    [HttpGet("{id:int}/passenger-details")]
+    public async Task<ActionResult<PassengerTripDetailsDto>>
+        GetPassengerTripDetails(
+            int id,
+            [FromQuery] DateOnly? serviceDate,
+            CancellationToken ct)
+    {
+        if (!serviceDate.HasValue ||
+            serviceDate.Value == DateOnly.MaxValue)
+        {
+            return BadRequest(
+                "Podaj poprawną datę kursowania.");
+        }
+
+        var result = await mediator.Send(
+            new GetPassengerTripDetailsQuery(
+                id,
+                serviceDate.Value),
+            ct);
+
+        return Ok(result);
     }
 
     //admin only get active scheduled trips
