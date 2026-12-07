@@ -14,6 +14,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TicketType> TicketTypes => Set<TicketType>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Trip> Trips => Set<Trip>();
+    public DbSet<TripStatusHistory> TripStatusHistory => Set<TripStatusHistory>();
     public DbSet<Timetable> Timetables => Set<Timetable>(); 
     public DbSet<Route> Routes => Set<Route>();
     public DbSet<ServiceCalendar> ServiceCalendars => Set<ServiceCalendar>();
@@ -198,6 +199,46 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasIndex(st => st.ExternalRunId)
                 .IsUnique()
                 .HasFilter("\"ExternalRunId\" IS NOT NULL");
+        });
+
+        modelBuilder.Entity<Trip>(entity =>
+        {
+            entity.HasOne(t => t.ScheduledTrip)
+                .WithMany(st => st.Trips)
+                .HasForeignKey(t => t.ScheduledTripId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(t => new
+            {
+                t.ScheduledTripId,
+                t.Date
+            }).IsUnique();
+        });
+
+        modelBuilder.Entity<TripStatusHistory>(entity =>
+        {
+            entity.ToTable("TripStatusHistory");
+
+            entity.HasKey(h => h.Id);
+
+            entity.HasOne(h => h.Trip)
+                .WithMany(t => t.StatusHistory)
+                .HasForeignKey(h => h.TripId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(h => h.ChangedByUser)
+                .WithMany()
+                .HasForeignKey(h => h.ChangedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.Property(h => h.Reason)
+                .HasMaxLength(500);
+
+            entity.HasIndex(h => new
+            {
+                h.TripId,
+                h.ChangedAt
+            });
         });
 
         modelBuilder.Entity<TicketValidityAdjustment>(entity =>

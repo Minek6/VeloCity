@@ -1,9 +1,13 @@
+using System.Data;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using VeloCity.Api.Common.Exceptions;
 using VeloCity.Api.Models;
 using VeloCity.Api.Models.Data;
+using VeloCity.Api.Models.Enums;
 using VeloCity.Api.Features.ServiceCalendars.Services;
+using VeloCity.Api.Features.Tickets.Services;
 
 namespace VeloCity.Api.Features.ScheduledTrips
     .Commands.UpdateScheduledTrip;
@@ -16,96 +20,55 @@ public class UpdateScheduledTripHandler(
         UpdateScheduledTripCommand request,
         CancellationToken ct)
     {
+        await using var transaction =
+            await context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, ct);
+
+        try
+        {
+            await UpdateAsync(request, ct);
+
+            await context.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is PostgresException pg &&
+                  pg.SqlState == "40001")
+        {
+            throw new ConflictException(
+                "Wystąpił konflikt równoczesnych operacji. " +
+                "Odśwież dane i spróbuj ponownie.");
+        }
+        catch (PostgresException ex)
+            when (ex.SqlState == "40001")
+        {
+            throw new ConflictException(
+                "Wystąpił konflikt równoczesnych operacji.");
+        }
+    }
+
+    private async Task UpdateAsync(
+        UpdateScheduledTripCommand request,
+        CancellationToken ct)
+    {
         var trip = await context.ScheduledTrips
             .Include(st => st.StopTimes)
             .Include(st => st.Route)
                 .ThenInclude(r => r.RouteStops)
             .FirstOrDefaultAsync(
-                st => st.Id == request.Id,
-                ct);
+                st => st.Id == request.Id, ct)
 
-        if (trip is null)
-        {
-            throw new NotFoundException(
+            ?? throw new NotFoundException(
                 "ScheduledTrip", request.Id);
-        }
-
-        // Sprawdzenie powiązanych realizacji kursu.
-        var hasTrips = await context.ScheduledTrips
-            .AnyAsync(st =>
-                st.Id == request.Id &&
-                st.Trips.Any(),
-                ct);
-
-        if (hasTrips)
-        {
-            throw new ConflictException(
-                "Nie można edytować kursu posiadającego " +
-                "powiązane realizacje.");
-        }        
 
         var calendar = await context.ServiceCalendars
             .AsNoTracking()
             .Include(c => c.Exceptions)
             .FirstOrDefaultAsync(
-                c => c.Id == request.ServiceCalendarId,
-                ct);
+                c => c.Id == request.ServiceCalendarId, ct)
 
-        if (calendar is null)
-        {
-            throw new NotFoundException(
-                "ServiceCalendar",
-                request.ServiceCalendarId);
-        }
-
-        var ticketDates = await context.Tickets
-            .Where(t => t.ScheduledTripId == request.Id)
-            .Select(t => t.ServiceDate)
-            .Distinct()
-            .ToListAsync(ct);
-
-        if (trip.ServiceCalendarId != request.ServiceCalendarId)
-            {
-                var warsawNow = TimeZoneInfo
-                    .ConvertTimeBySystemTimeZoneId(
-                        DateTimeOffset.UtcNow,
-                        "Europe/Warsaw");
-
-                var today = DateOnly.FromDateTime(
-                    warsawNow.DateTime);
-
-                var isOvernightTrip = trip.StopTimes.Any(st =>
-                    st.ArrivalTime >= TimeSpan.FromHours(24) ||
-                    st.DepartureTime >= TimeSpan.FromHours(24));
-
-                var earliestProtectedDate = isOvernightTrip
-                    ? today.AddDays(-1)
-                    : today;
-
-                foreach (var ticketDate in ticketDates)
-                {
-                    if (!ticketDate.HasValue)
-                    {
-                        throw new ConflictException(
-                            "Nie można zmienić kalendarza. " +
-                            "Powiązany bilet nie posiada daty podróży.");
-                    }
-
-                    // Pomijamy zakończone dni kursowania.
-                    if (ticketDate.Value < earliestProtectedDate)
-                        continue;
-
-                    if (!ServiceCalendarHelper.IsOperating(
-                            calendar,
-                            ticketDate.Value))
-                    {
-                        throw new ConflictException(
-                            "Nie można zmienić kalendarza, " +
-                            "ponieważ istnieją zakupione bilety na dzień " +
-                            $"{ticketDate.Value:dd.MM.yyyy}.");
-                    }
-                }
-            }
+            ?? throw new NotFoundException(
+                "ServiceCalendar", request.ServiceCalendarId);
 
         var routeStops = trip.Route.RouteStops
             .OrderBy(rs => rs.Sequence)
@@ -120,7 +83,7 @@ public class UpdateScheduledTripHandler(
         if (request.StopTimes.Count != routeStops.Count)
         {
             throw new ConflictException(
-                "Należy uzupełnić czasy dla wszystkich przystanków.");
+                "Należy uzupełnić czasy wszystkich przystanków.");
         }
 
         // Walidacja kolejności i chronologii.
@@ -132,6 +95,14 @@ public class UpdateScheduledTripHandler(
             {
                 throw new ConflictException(
                     "Czasy nie odpowiadają kolejności przystanków.");
+            }
+
+            if (stopTime.ArrivalTime < TimeSpan.Zero ||
+                stopTime.DepartureTime < stopTime.ArrivalTime ||
+                stopTime.DepartureTime >= TimeSpan.FromHours(48))
+            {
+                throw new ConflictException(
+                    "Nieprawidłowe godziny przyjazdu lub odjazdu.");
             }
 
             if (i > 0 &&
@@ -148,7 +119,6 @@ public class UpdateScheduledTripHandler(
             .Select(rs => rs.Id)
             .ToHashSet();
 
-        // Ochrona przed niespójnymi danymi.
         if (trip.StopTimes.Any(st =>
             !routeStopIds.Contains(st.RouteStopId)))
         {
@@ -160,62 +130,364 @@ public class UpdateScheduledTripHandler(
         var existingTimes = trip.StopTimes
             .ToDictionary(st => st.RouteStopId);
 
-        if (ticketDates.Count > 0)
+        var timesChanged =
+            request.StopTimes.Count != existingTimes.Count ||
+
+            request.StopTimes.Any(st =>
+                !existingTimes.TryGetValue(
+                    st.RouteStopId,
+                    out var existing) ||
+
+                existing.ArrivalTime != st.ArrivalTime ||
+
+                existing.DepartureTime != st.DepartureTime);
+
+        var calendarChanged =
+            trip.ServiceCalendarId != request.ServiceCalendarId;
+
+        if (!timesChanged && !calendarChanged)
+            return;
+
+        var now = TicketJourneyTime.GetWarsawNow();
+
+        var ticketDates = await context.Tickets
+            .Where(t => t.ScheduledTripId == trip.Id)
+            .Select(t => t.ServiceDate)
+            .Distinct()
+            .ToListAsync(ct);
+
+        // Ochrona zakupionych biletów.
+        if (timesChanged && ticketDates.Count > 0)
         {
-            var timesChanged =
-                request.StopTimes.Count != existingTimes.Count ||
+            throw new ConflictException(
+                "Nie można zmienić godzin kursu, " +
+                "ponieważ istnieją powiązane bilety.");
+        }
 
-                request.StopTimes.Any(st =>
-                    !existingTimes.TryGetValue(
-                        st.RouteStopId,
-                        out var existing) ||
+        if (calendarChanged)
+        {
+            var today = DateOnly.FromDateTime(now);
 
-                    existing.ArrivalTime != st.ArrivalTime ||
+            var isOvernightTrip = trip.StopTimes.Any(st =>
+                st.ArrivalTime >= TimeSpan.FromHours(24) ||
+                st.DepartureTime >= TimeSpan.FromHours(24));
 
-                    existing.DepartureTime != st.DepartureTime);
+            var earliestProtectedDate = isOvernightTrip
+                ? today.AddDays(-1)
+                : today;
 
-            if (timesChanged)
+            foreach (var date in ticketDates)
             {
-                throw new ConflictException(
-                    "Nie można zmienić godzin kursu, " +
-                    "ponieważ istnieją powiązane bilety.");
+                if (!date.HasValue)
+                {
+                    throw new ConflictException(
+                        "Powiązany bilet nie posiada daty podróży.");
+                }
+
+                if (date.Value < earliestProtectedDate)
+                    continue;
+
+                if (!ServiceCalendarHelper.IsOperating(
+                        calendar, date.Value))
+                {
+                    throw new ConflictException(
+                        "Nie można zmienić kalendarza. " +
+                        "Istnieją zakupione bilety na dzień " +
+                        $"{date.Value:dd.MM.yyyy}.");
+                }
             }
         }
 
-        foreach (var stopTime in request.StopTimes)
-        {
-            if (existingTimes.TryGetValue(
-                stopTime.RouteStopId,
-                out var existing))
-            {
-                // Aktualizacja istniejącego czasu.
-                existing.ArrivalTime =
-                    stopTime.ArrivalTime;
+        // Sprawdzenie wszystkich powiązanych realizacji.
+        await ValidateRealizationsAsync(
+            trip,
+            calendar,
+            request,
+            timesChanged,
+            calendarChanged,
+            now,
+            ct);
 
-                existing.DepartureTime =
-                    stopTime.DepartureTime;
+        // Zapis nowych godzin.
+        if (timesChanged)
+        {
+            foreach (var stopTime in request.StopTimes)
+            {
+                if (existingTimes.TryGetValue(
+                    stopTime.RouteStopId,
+                    out var existing))
+                {
+                    existing.ArrivalTime =
+                        stopTime.ArrivalTime;
+
+                    existing.DepartureTime =
+                        stopTime.DepartureTime;
+                }
+                else
+                {
+                    context.ScheduledStopTimes.Add(
+                        new ScheduledStopTime
+                        {
+                            ScheduledTripId = trip.Id,
+
+                            RouteStopId =
+                                stopTime.RouteStopId,
+
+                            ArrivalTime =
+                                stopTime.ArrivalTime,
+
+                            DepartureTime =
+                                stopTime.DepartureTime
+                        });
+                }
+            }
+        }
+
+        trip.ServiceCalendarId = request.ServiceCalendarId;
+    }
+
+        private async Task ValidateRealizationsAsync(
+        ScheduledTrip scheduledTrip,
+        ServiceCalendar calendar,
+        UpdateScheduledTripCommand request,
+        bool timesChanged,
+        bool calendarChanged,
+        DateTime now,
+        CancellationToken ct)
+    {
+        var realizations = await context.Trips
+            .AsNoTracking()
+            .Include(t => t.Vehicle)
+            .Include(t => t.Driver)
+            .Where(t => t.ScheduledTripId == scheduledTrip.Id)
+            .ToListAsync(ct);
+
+        if (realizations.Count == 0)
+            return;
+
+        var newDeparture = request.StopTimes
+            .Min(st => st.DepartureTime);
+
+        var newArrival = request.StopTimes
+            .Max(st => st.ArrivalTime);
+
+        if (newArrival <= newDeparture)
+        {
+            throw new ConflictException(
+                "Nieprawidłowa długość kursu.");
+        }
+
+        foreach (var realization in realizations)
+        {
+            // Ochrona kalendarza realizacji.
+            if (calendarChanged &&
+                !ServiceCalendarHelper.IsOperating(
+                    calendar, realization.Date))
+            {
+                throw new ConflictException(
+                    $"Realizacja #{realization.Id} nie będzie " +
+                    "obowiązywała według nowego kalendarza.");
+            }
+
+            if (!timesChanged)
+                continue;
+
+            // Ochrona rozpoczętych i zakończonych kursów.
+            if (realization.Status == TripStatus.InProgress ||
+                realization.Status == TripStatus.Completed ||
+                realization.ActualStartAt.HasValue ||
+                realization.ActualEndAt.HasValue)
+            {
+                throw new ConflictException(
+                    "Nie można zmienić godzin. " +
+                    $"Realizacja #{realization.Id} została " +
+                    "już rozpoczęta lub zakończona.");
+            }
+
+            if (realization.Date >
+                DateOnly.MaxValue.AddDays(-2))
+            {
+                throw new ConflictException(
+                    "Nieprawidłowa data realizacji.");
+            }
+
+            var newStartAt =
+                TicketJourneyTime.GetJourneyTime(
+                    realization.Date,
+                    newDeparture);
+
+            var newEndAt =
+                TicketJourneyTime.GetJourneyTime(
+                    realization.Date,
+                    newArrival);
+
+            // Nowe godziny nie mogą przypadać w przeszłości.
+            if (newStartAt <= now)
+            {
+                throw new ConflictException(
+                    $"Nowa godzina rozpoczęcia realizacji " +
+                    $"#{realization.Id} przypada w przeszłości.");
+            }
+
+            if (realization.Status == TripStatus.Cancelled)
+            {
+                if (scheduledTrip.StopTimes.Count == 0)
+                {
+                    throw new ConflictException(
+                        "Brak historycznych godzin kursu.");
+                }
+
+                var oldStartAt =
+                    TicketJourneyTime.GetJourneyTime(
+                        realization.Date,
+                        scheduledTrip.StopTimes.Min(
+                            st => st.DepartureTime));
+
+                if (oldStartAt <= now)
+                {
+                    throw new ConflictException(
+                        "Nie można zmieniać godzin " +
+                        "historycznej odwołanej realizacji.");
+                }
+
+                continue;
+            }
+
+            if (!realization.IsActive ||
+                realization.Status != TripStatus.Scheduled)
+            {
+                throw new ConflictException(
+                    "Realizacja posiada nieprawidłowy status.");
+            }
+
+            if (!realization.Vehicle.IsActive ||
+                !realization.Driver.IsActive ||
+                realization.Driver.Role != UserRole.Driver)
+            {
+                throw new ConflictException(
+                    $"Pojazd lub kierowca realizacji " +
+                    $"#{realization.Id} jest niedostępny.");
+            }
+
+            if (!ServiceCalendarHelper.IsOperating(
+                    calendar, realization.Date))
+            {
+                throw new ConflictException(
+                    "Kurs nie obowiązuje w dniu realizacji.");
+            }
+
+            await ValidateAssignmentConflictsAsync(
+                realization,
+                scheduledTrip.Id,
+                newDeparture,
+                newArrival,
+                newStartAt,
+                newEndAt,
+                ct);
+        }
+    }
+
+    private async Task ValidateAssignmentConflictsAsync(
+        Trip realization,
+        int scheduledTripId,
+        TimeSpan newDeparture,
+        TimeSpan newArrival,
+        DateTime newStartAt,
+        DateTime newEndAt,
+        CancellationToken ct)
+    {
+        var fromDate = DateOnly.FromDayNumber(
+            Math.Max(
+                DateOnly.MinValue.DayNumber,
+                realization.Date.DayNumber - 2));
+
+        var toDate = DateOnly.FromDayNumber(
+            Math.Min(
+                DateOnly.MaxValue.DayNumber,
+                realization.Date.DayNumber + 2));
+
+        var otherTrips = await context.Trips
+            .AsNoTracking()
+            .Include(t => t.ScheduledTrip!)
+                .ThenInclude(st => st.StopTimes)
+            .Where(t =>
+                t.Id != realization.Id &&
+                t.IsActive &&
+                t.Status != TripStatus.Cancelled &&
+                t.ScheduledTripId != null &&
+
+                t.Date >= fromDate &&
+                t.Date <= toDate &&
+
+                (t.VehicleId == realization.VehicleId ||
+                 t.DriverId == realization.DriverId))
+            .ToListAsync(ct);
+
+        foreach (var other in otherTrips)
+        {
+            TimeSpan departure;
+            TimeSpan arrival;
+
+            if (other.ScheduledTripId == scheduledTripId)
+            {
+                // Inna realizacja tego samego rozkładu
+                // również otrzyma nowe godziny.
+                departure = newDeparture;
+                arrival = newArrival;
             }
             else
             {
-                // Dodanie brakującego czasu.
-                context.ScheduledStopTimes.Add(
-                    new ScheduledStopTime
-                    {
-                        ScheduledTripId = trip.Id,
+                var times = other.ScheduledTrip!.StopTimes;
 
-                        RouteStopId =
-                            stopTime.RouteStopId,
+                if (times.Count < 2)
+                {
+                    throw new ConflictException(
+                        $"Realizacja #{other.Id} posiada " +
+                        "niekompletny rozkład.");
+                }
 
-                        ArrivalTime =
-                            stopTime.ArrivalTime,
+                departure = times.Min(st => st.DepartureTime);
+                arrival = times.Max(st => st.ArrivalTime);
+            }
 
-                        DepartureTime =
-                            stopTime.DepartureTime
-                    });
+            if (departure < TimeSpan.Zero ||
+                arrival <= departure ||
+                arrival >= TimeSpan.FromHours(48) ||
+                other.Date > DateOnly.MaxValue.AddDays(-2))
+            {
+                throw new ConflictException(
+                    $"Realizacja #{other.Id} posiada " +
+                    "nieprawidłowe godziny.");
+            }
+
+            var otherStartAt =
+                TicketJourneyTime.GetJourneyTime(
+                    other.Date, departure);
+
+            var otherEndAt =
+                TicketJourneyTime.GetJourneyTime(
+                    other.Date, arrival);
+
+            var overlaps =
+                newStartAt < otherEndAt &&
+                newEndAt > otherStartAt;
+
+            if (!overlaps)
+                continue;
+
+            if (other.VehicleId == realization.VehicleId)
+            {
+                throw new ConflictException(
+                    $"Zmiana godzin powoduje konflikt pojazdu. " +
+                    $"Realizacje #{realization.Id} i #{other.Id}.");
+            }
+
+            if (other.DriverId == realization.DriverId)
+            {
+                throw new ConflictException(
+                    $"Zmiana godzin powoduje konflikt kierowcy. " +
+                    $"Realizacje #{realization.Id} i #{other.Id}.");
             }
         }
-        trip.ServiceCalendarId = request.ServiceCalendarId;
-
-        await context.SaveChangesAsync(ct);
     }
 }

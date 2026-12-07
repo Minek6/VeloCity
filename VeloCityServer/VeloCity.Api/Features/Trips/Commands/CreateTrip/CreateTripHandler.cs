@@ -1,23 +1,53 @@
+using System.Data;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using VeloCity.Api.Common.Exceptions;
+using VeloCity.Api.Features.Trips.Services;
 using VeloCity.Api.Models;
 using VeloCity.Api.Models.Data;
 using VeloCity.Api.Models.Enums;
 
-namespace VeloCity.Api.Features.Trips.Commands.CreateTrip
+namespace VeloCity.Api.Features.Trips.Commands.CreateTrip;
+
+public class CreateTripHandler(ApplicationDbContext context)
+    : IRequestHandler<CreateTripCommand, int>
 {
-    public class CreateTripHandler(ApplicationDbContext context)
-        :IRequestHandler<CreateTripCommand, int>
+    public async Task<int> Handle(
+        CreateTripCommand request,
+        CancellationToken ct)
     {
-        public async Task<int> Handle(CreateTripCommand request, CancellationToken ct)
+        await using var transaction =
+            await context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, ct);
+
+        try
         {
-            var lineExists = await context.Lines.AnyAsync(l => l.Id == request.LineId, ct);
-            if (!lineExists) throw new NotFoundException("Line", request.LineId);
+            var exists = await context.Trips.AnyAsync(
+                t => t.ScheduledTripId == request.ScheduledTripId &&
+                     t.Date == request.Date,
+                ct);
+
+            if (exists)
+            {
+                throw new ConflictException(
+                    "Realizacja tego kursu już istnieje.");
+            }
+
+            var scheduledTrip =
+                await TripAssignmentValidator.ValidateAsync(
+                    context,
+                    request.ScheduledTripId,
+                    request.VehicleId,
+                    request.DriverId,
+                    request.Date,
+                    excludedTripId: null,
+                    ct);
 
             var trip = new Trip
             {
-                LineId = request.LineId,
+                ScheduledTripId = scheduledTrip.Id,
+                LineId = scheduledTrip.Route.LineId,
                 VehicleId = request.VehicleId,
                 DriverId = request.DriverId,
                 Date = request.Date,
@@ -25,32 +55,35 @@ namespace VeloCity.Api.Features.Trips.Commands.CreateTrip
                 IsActive = true
             };
 
-            context.Trips.Add(trip);
-            await context.SaveChangesAsync(ct);
-
-            var routeStops = await context.RouteStops
-                .Where(rs => rs.LineId == request.LineId)
-                .OrderBy(rs => rs.Sequence)
-                .ToListAsync(ct);
-
-            var currentDepartureTime = request.StartTime;
-            var timetables = new List<VeloCity.Api.Models.Timetable>();
-
-            foreach (var routeStop in routeStops)
+            trip.StatusHistory.Add(new TripStatusHistory
             {
-                var timetableEntry = new VeloCity.Api.Models.Timetable
-                {
-                    TripId = trip.Id,
-                    StopId = routeStop.StopId,
-                    Sequence = routeStop.Sequence,
-                    DepartureTime = currentDepartureTime
-                };
-                timetables.Add(timetableEntry);
-                currentDepartureTime = currentDepartureTime.Add(TimeSpan.FromMinutes(3));
-            }
-            context.Timetables.AddRange(timetables);
+                PreviousStatus = null,
+                NewStatus = TripStatus.Scheduled,
+                ChangedByUserId = request.ChangedByUserId,
+                ChangedAt = DateTime.UtcNow,
+                Reason = "Utworzenie realizacji kursu."
+            });
+
+            context.Trips.Add(trip);
+
             await context.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+
             return trip.Id;
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is PostgresException pg &&
+                  pg.SqlState is "23505" or "40001")
+        {
+            throw new ConflictException(
+                "Konflikt przydziału kursu. " +
+                "Odśwież dane i spróbuj ponownie.");
+        }
+        catch (PostgresException ex)
+            when (ex.SqlState == "40001")
+        {
+            throw new ConflictException(
+                "Wystąpił konflikt równoczesnych operacji.");
         }
     }
 }

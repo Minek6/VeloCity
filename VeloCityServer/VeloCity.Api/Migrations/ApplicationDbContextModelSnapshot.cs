@@ -797,6 +797,12 @@ namespace VeloCity.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("ActualEndAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ActualStartAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateOnly>("Date")
                         .HasColumnType("date");
 
@@ -824,11 +830,48 @@ namespace VeloCity.Api.Migrations
 
                     b.HasIndex("LineId");
 
-                    b.HasIndex("ScheduledTripId");
-
                     b.HasIndex("VehicleId");
 
+                    b.HasIndex("ScheduledTripId", "Date")
+                        .IsUnique();
+
                     b.ToTable("Trips");
+                });
+
+            modelBuilder.Entity("VeloCity.Api.Models.TripStatusHistory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ChangedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NewStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PreviousStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("TripId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("TripId", "ChangedAt");
+
+                    b.ToTable("TripStatusHistory", (string)null);
                 });
 
             modelBuilder.Entity("VeloCity.Api.Models.User", b =>
@@ -1254,9 +1297,10 @@ namespace VeloCity.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("VeloCity.Api.Models.ScheduledTrip", null)
+                    b.HasOne("VeloCity.Api.Models.ScheduledTrip", "ScheduledTrip")
                         .WithMany("Trips")
-                        .HasForeignKey("ScheduledTripId");
+                        .HasForeignKey("ScheduledTripId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("VeloCity.Api.Models.Vehicle", "Vehicle")
                         .WithMany()
@@ -1268,7 +1312,27 @@ namespace VeloCity.Api.Migrations
 
                     b.Navigation("Line");
 
+                    b.Navigation("ScheduledTrip");
+
                     b.Navigation("Vehicle");
+                });
+
+            modelBuilder.Entity("VeloCity.Api.Models.TripStatusHistory", b =>
+                {
+                    b.HasOne("VeloCity.Api.Models.User", "ChangedByUser")
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("VeloCity.Api.Models.Trip", "Trip")
+                        .WithMany("StatusHistory")
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ChangedByUser");
+
+                    b.Navigation("Trip");
                 });
 
             modelBuilder.Entity("VeloCity.Api.Models.Line", b =>
@@ -1304,6 +1368,8 @@ namespace VeloCity.Api.Migrations
 
             modelBuilder.Entity("VeloCity.Api.Models.Trip", b =>
                 {
+                    b.Navigation("StatusHistory");
+
                     b.Navigation("Timetables");
                 });
 
