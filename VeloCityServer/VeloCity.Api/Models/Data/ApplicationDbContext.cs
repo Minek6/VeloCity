@@ -141,10 +141,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .IsRequired()
                 .HasMaxLength(100);
 
-            entity.HasCheckConstraint(
+            entity.ToTable(t => t.HasCheckConstraint(
                 "CK_ServiceCalendar_ValidDates",
                 "\"ValidFrom\" <= \"ValidTo\""
-            );
+            ));
         });
 
         modelBuilder.Entity<ServiceCalendarException>(entity =>
@@ -256,7 +256,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             .IsUnique();
 
         modelBuilder.Entity<Payment>()
-            .HasCheckConstraint("CK_Payment_PaymentMethod", "\"PaymentMethod\" IN (1, 2, 3)");
+        .ToTable(t => t.HasCheckConstraint(
+            "CK_Payment_PaymentMethod",
+            "\"PaymentMethod\" IN (1, 2, 3)"
+        ));
 
         modelBuilder.Entity<Ticket>(entity =>
         {

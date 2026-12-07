@@ -12,7 +12,7 @@ public class Payment
     public decimal ExchangeRate { get; set; }
     public decimal AmountInBaseCurrency { get; set; }
     public PaymentMethod PaymentMethod { get; set; } = PaymentMethod.Card;
-    public string TransactionId { get; set; }
+    public required string TransactionId { get; set; }
     public PaymentStatus Status { get; set; } = PaymentStatus.Completed;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

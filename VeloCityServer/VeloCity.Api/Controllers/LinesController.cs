@@ -2,12 +2,9 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VeloCity.Api.Common.Pagination;
-using VeloCity.Api.Features.Lines.Commands.AddStop;
 using VeloCity.Api.Features.Lines.Commands.CreateLine;
 using VeloCity.Api.Features.Lines.Commands.DeleteLine;
-using VeloCity.Api.Features.Lines.Commands.RemoveStop;
 using VeloCity.Api.Features.Lines.Commands.UpdateLine;
-using VeloCity.Api.Features.Lines.Commands.UpdateSequence;
 using VeloCity.Api.Features.Lines.DTOs;
 using VeloCity.Api.Features.Lines.Queries.GetLineDetails;
 using VeloCity.Api.Features.Lines.Queries.GetLines;
@@ -122,41 +119,6 @@ public class LinesController(IMediator mediator)
     public async Task<IActionResult> DeleteLine(int id, CancellationToken ct)
     {
         await mediator.Send(new DeleteLineCommand(id), ct);
-        return NoContent();
-    }
-
-    //admin only, add stop to line
-    [Authorize(Roles = nameof(UserRole.Admin))]
-    [HttpPost("{id}/stops")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> AddStopToRoute(int id, [FromBody] AddStopBody body, CancellationToken ct)
-    {
-        var command = new AddStopCommand(id, body.StopId, body.Direction);
-        await mediator.Send(command, ct);
-        return NoContent();
-    }
-
-    //admin only , remove stop from line
-    [Authorize(Roles = nameof(UserRole.Admin))]
-    [HttpDelete("{id}/stops/{stopId}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> RemoveStopFromRoute(int routeStopId, CancellationToken ct)
-    {
-        var command = new RemoveStopCommand(routeStopId);
-        await mediator.Send(command, ct);
-
-        return NoContent();
-    }
-
-    //admin only, update stop sequence
-    [Authorize(Roles = nameof(UserRole.Admin))]
-    [HttpPut("{id}/sequence")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> UpdateRouteSequence(int id, [FromBody] UpdateSequenceBody body, CancellationToken ct)
-    {
-        var command = new UpdateSequenceCommand(id, body.Direction, body.NewStopIds);
-        await mediator.Send(command, ct);
-
         return NoContent();
     }
 

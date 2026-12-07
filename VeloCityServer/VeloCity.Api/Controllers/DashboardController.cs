@@ -7,6 +7,7 @@ using VeloCity.Api.Features.Dashboard.Queries.GetTicketSalesReport;
 using VeloCity.Api.Features.Dashboard.Queries.GetTicketTypeSalesRanking;
 using VeloCity.Api.Features.Dashboard.Queries.GetSystemHealth;
 using VeloCity.Api.Features.Dashboard.DTOs;
+using VeloCity.Api.Models.Enums;
 
 namespace VeloCity.Api.Controllers;
 

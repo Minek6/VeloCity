@@ -12,7 +12,6 @@ using VeloCity.Api.Infrastructure.Behaviors;
 using VeloCity.Api.Infrastructure.Identity;
 using VeloCity.Api.Infrastructure.Middleware;
 using VeloCity.Api.Models.Data;
-using VeloCity.Api.Endpoints;
 using VeloCity.Api.Common.Services.Routing;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -143,7 +142,5 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-
-//DemoConnectionEndpoints.Map(app);
 
 app.Run();
