@@ -15,7 +15,6 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Trip> Trips => Set<Trip>();
     public DbSet<TripStatusHistory> TripStatusHistory => Set<TripStatusHistory>();
-    public DbSet<Timetable> Timetables => Set<Timetable>(); 
     public DbSet<Route> Routes => Set<Route>();
     public DbSet<ServiceCalendar> ServiceCalendars => Set<ServiceCalendar>();
     public DbSet<ServiceCalendarException> ServiceCalendarExceptions=> Set<ServiceCalendarException>();

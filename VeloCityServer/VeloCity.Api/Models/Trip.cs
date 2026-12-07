@@ -34,7 +34,4 @@ public class Trip
 
     public virtual ICollection<TripStatusHistory> StatusHistory
         { get; set; } = new List<TripStatusHistory>();
-
-    public virtual ICollection<Timetable> Timetables
-        { get; set; } = new List<Timetable>();
 }

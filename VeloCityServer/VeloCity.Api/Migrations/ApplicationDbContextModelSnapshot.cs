@@ -760,35 +760,6 @@ namespace VeloCity.Api.Migrations
                     b.ToTable("TicketValidityAdjustments");
                 });
 
-            modelBuilder.Entity("VeloCity.Api.Models.Timetable", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<TimeSpan>("DepartureTime")
-                        .HasColumnType("interval");
-
-                    b.Property<int>("Sequence")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("StopId")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("TripId")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("StopId");
-
-                    b.HasIndex("TripId");
-
-                    b.ToTable("Timetables");
-                });
-
             modelBuilder.Entity("VeloCity.Api.Models.Trip", b =>
                 {
                     b.Property<int>("Id")
@@ -1264,25 +1235,6 @@ namespace VeloCity.Api.Migrations
                     b.Navigation("Ticket");
                 });
 
-            modelBuilder.Entity("VeloCity.Api.Models.Timetable", b =>
-                {
-                    b.HasOne("VeloCity.Api.Models.Stop", "Stop")
-                        .WithMany()
-                        .HasForeignKey("StopId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("VeloCity.Api.Models.Trip", "Trip")
-                        .WithMany("Timetables")
-                        .HasForeignKey("TripId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Stop");
-
-                    b.Navigation("Trip");
-                });
-
             modelBuilder.Entity("VeloCity.Api.Models.Trip", b =>
                 {
                     b.HasOne("VeloCity.Api.Models.User", "Driver")
@@ -1369,8 +1321,6 @@ namespace VeloCity.Api.Migrations
             modelBuilder.Entity("VeloCity.Api.Models.Trip", b =>
                 {
                     b.Navigation("StatusHistory");
-
-                    b.Navigation("Timetables");
                 });
 
             modelBuilder.Entity("VeloCity.Api.Models.User", b =>
