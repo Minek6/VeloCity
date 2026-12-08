@@ -1,0 +1,465 @@
+@page "/tickets"
+@using Microsoft.AspNetCore.Authorization
+@using VeloCity.Admin.Models.Dto
+@using VeloCity.Admin.Models.Tables
+@using VeloCity.Admin.Components.Shared
+@using VeloCity.Admin.ViewModels
+@attribute [Authorize(Policy = "AdminOnly")]
+@inject TicketsViewModel ViewModel
+
+<PageTitle>Sprzedane bilety — VeloCity.Admin</PageTitle>
+
+
+<div class="mb-4">
+    <h2 class="fw-bold">Sprzedane bilety</h2>
+
+    <p class="text-muted">
+        Historia biletów zakupionych przez użytkowników VeloCity
+    </p>
+</div>
+
+@if (ViewModel.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ErrorMessage
+    </div>
+}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+
+        <h5 class="mb-3">Filtrowanie i sortowanie</h5>
+
+        <div class="row g-3">
+
+            <div class="col-md-3">
+                <label class="form-label">ID użytkownika</label>
+                <input type="number"
+                       min="1"
+                       class="form-control"
+                       placeholder="Wszystkie"
+                       @bind="ViewModel.UserIdFilter" />
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">ID pojazdu</label>
+                <input type="number"
+                       min="1"
+                       class="form-control"
+                       placeholder="Wszystkie"
+                       @bind="ViewModel.VehicleIdFilter" />
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Status aktywacji</label>
+                <select class="form-select"
+                        @bind="ViewModel.StatusFilter">
+                    <option value="all">Wszystkie</option>
+                    <option value="validated">Aktywowane</option>
+                    <option value="not-validated">Nieaktywowane</option>
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Sortuj według</label>
+                <select class="form-select"
+                        @bind="ViewModel.SortBy">
+                    <option value="date">Data zakupu</option>
+                    <option value="price">Cena</option>
+                    <option value="id">ID biletu</option>
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Kierunek sortowania</label>
+                <select class="form-select"
+                        @bind="ViewModel.SortDirection">
+                    <option value="desc">Malejąco</option>
+                    <option value="asc">Rosnąco</option>
+                </select>
+            </div>
+
+            <div class="col-12 d-flex gap-2">
+                <button type="button"
+                        class="btn btn-primary"
+                        disabled="@ViewModel.IsLoading"
+                        @onclick="ViewModel.ApplyFiltersAsync">
+                    Zastosuj
+                </button>
+
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        disabled="@ViewModel.IsLoading"
+                        @onclick="ViewModel.ClearFiltersAsync">
+                    Wyczyść filtry
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+
+        @if (ViewModel.IsLoading)
+        {
+            <div class="alert alert-info">
+                Ładowanie biletów...
+            </div>
+        }
+
+        <DataTable TItem="AdminTicketDto"
+                   Items="@ViewModel.Tickets"
+                   Columns="@TicketColumns"
+                   ServerPagination="true"
+                   ServerPageNumber="@ViewModel.PageNumber"
+                   ServerPageSize="@ViewModel.PageSize"
+                   TotalItemCount="@ViewModel.TotalCount"
+                   ServerPageNumberChanged="ViewModel.ChangePageAsync"
+                   ServerPageSizeChanged="ViewModel.ChangePageSizeAsync"
+                   EmptyMessage="Brak sprzedanych biletów.">
+
+            <RowActions Context="ticket">
+                <button type="button"
+                        class="btn btn-sm btn-outline-primary"
+                        @onclick="() => ViewModel.OpenDetailsAsync(ticket)">
+                    Szczegóły
+                </button>
+            </RowActions>
+
+        </DataTable>
+
+    </div>
+</div>
+
+@if (ViewModel.SelectedTicket is not null)
+{
+    var ticket = ViewModel.SelectedTicket;
+
+    <div class="card border-0 shadow-sm mt-4">
+        <div class="card-body p-4">
+
+            <div class="d-flex justify-content-between
+                        align-items-center mb-4">
+                <h4 class="mb-0">
+                    Szczegóły biletu #@ticket.Id
+                </h4>
+
+                <button type="button"
+                        class="btn btn-outline-secondary btn-sm"
+                        @onclick="ViewModel.CloseDetails">
+                    Zamknij
+                </button>
+            </div>
+
+            <div class="mb-4">
+                @if (ticket.IsValidated)
+                {
+                    <span class="badge bg-success">
+                        Aktywowany
+                    </span>
+                }
+                else
+                {
+                    <span class="badge bg-secondary">
+                        Nieaktywowany
+                    </span>
+                }
+            </div>
+
+            <h5 class="mb-3">Informacje o bilecie</h5>
+
+            <div class="row g-3 mb-4">
+
+                <div class="col-md-6">
+                    <div class="text-muted small">ID biletu</div>
+                    <strong>@ticket.Id</strong>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="text-muted small">Rodzaj biletu</div>
+                    <strong>@ticket.TicketTypeName</strong>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="text-muted small">Cena zakupu</div>
+                    <strong>@ticket.Price.ToString("N2") zł</strong>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="text-muted small">Data zakupu</div>
+                    <strong>
+                        @ticket.PurchasedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                    </strong>
+                </div>
+
+            </div>
+
+            <hr />
+
+            <h5 class="mb-3">Właściciel biletu</h5>
+
+            <div class="row g-3 mb-4">
+
+                <div class="col-md-6">
+                    <div class="text-muted small">Imię i nazwisko</div>
+                    <strong>
+                        @ticket.UserName @ticket.UserSurname
+                    </strong>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="text-muted small">ID użytkownika</div>
+                    <strong>@ticket.UserId</strong>
+                </div>
+
+            </div>
+
+            <hr />
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">Aktywacja i ważność</h5>
+
+                @if (ticket.IsValidated &&
+                    ticket.ValidFrom is not null &&
+                    ticket.ValidTo is not null)
+                {
+                    <button type="button"
+                            class="btn btn-outline-primary btn-sm"
+                            @onclick="ViewModel.OpenValidityEdit">
+                        Edytuj ważność
+                    </button>
+                }
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <div class="text-muted small">Pojazd (ID)</div>
+                    <strong>
+                        @(ticket.VehicleId?.ToString()
+                            ?? "Nie przypisano")
+                    </strong>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="text-muted small">Status aktywacji</div>
+                    <strong>
+                        @(ticket.IsValidated
+                            ? "Aktywowany"
+                            : "Nieaktywowany")
+                    </strong>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="text-muted small">Ważny od</div>
+                    <strong>
+                        @(ticket.ValidFrom?.ToLocalTime()
+                            .ToString("dd.MM.yyyy HH:mm")
+                            ?? "Nie określono")
+                    </strong>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="text-muted small">Ważny do</div>
+                    <strong>
+                        @(ticket.ValidTo?.ToLocalTime()
+                            .ToString("dd.MM.yyyy HH:mm")
+                            ?? "Brak daty końcowej")
+                    </strong>
+                </div>
+
+            </div>
+
+            @if (ViewModel.ValidityEditSuccessMessage is not null)
+            {
+                <div class="alert alert-success mt-3">
+                    @ViewModel.ValidityEditSuccessMessage
+                </div>
+            }
+
+            @if (ViewModel.ValidityEditErrorMessage is not null)
+            {
+                <div class="alert alert-danger mt-3">
+                    @ViewModel.ValidityEditErrorMessage
+                </div>
+            }
+
+            @if (ViewModel.IsValidityEditVisible)
+            {
+                <div class="card bg-body-tertiary border mt-4">
+                    <div class="card-body">
+                        <h5 class="mb-3">Edycja ważności biletu</h5>
+
+                        <EditForm Model="@ViewModel.ValidityForm"
+                                @key="ViewModel.ValidityForm"
+                                OnValidSubmit="ViewModel.SaveValidityAsync">
+
+                            <DataAnnotationsValidator />
+
+                            <div class="mb-3">
+                                <label class="form-label">
+                                    Nowa data końca ważności (czas polski)
+                                </label>
+
+                                <InputDate TValue="DateTime?"
+                                        Type="InputDateType.DateTimeLocal"
+                                        class="form-control"
+                                        @bind-Value="ViewModel.ValidityForm.ValidToLocal" />
+
+                                <ValidationMessage
+                                    For="@(() => ViewModel.ValidityForm.ValidToLocal)" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">
+                                    Powód korekty
+                                </label>
+
+                                <InputTextArea class="form-control"
+                                            rows="3"
+                                            @bind-Value="ViewModel.ValidityForm.Reason" />
+
+                                <ValidationMessage
+                                    For="@(() => ViewModel.ValidityForm.Reason)" />
+                            </div>
+
+                            <div class="d-flex gap-2">
+                                <button type="submit"
+                                        class="btn btn-primary"
+                                        disabled="@ViewModel.IsSavingValidity">
+                                    @(ViewModel.IsSavingValidity
+                                        ? "Zapisywanie..."
+                                        : "Zapisz zmianę")
+                                </button>
+
+                                <button type="button"
+                                        class="btn btn-outline-secondary"
+                                        disabled="@ViewModel.IsSavingValidity"
+                                        @onclick="ViewModel.CloseValidityEdit">
+                                    Anuluj
+                                </button>
+                            </div>
+
+                        </EditForm>
+                    </div>
+                </div>
+            }
+
+            <hr class="my-4" />
+
+            <h5 class="mb-3">Historia korekt ważności</h5>
+
+            @if (ViewModel.IsLoadingAdjustments)
+            {
+                <p class="text-muted">Ładowanie historii...</p>
+            }
+            else if (ViewModel.AdjustmentsErrorMessage is not null)
+            {
+                <div class="alert alert-danger">
+                    @ViewModel.AdjustmentsErrorMessage
+                </div>
+            }
+            else if (ViewModel.ValidityAdjustments.Count == 0)
+            {
+                <p class="text-muted">
+                    Dla tego biletu nie wykonano jeszcze korekt ważności.
+                </p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Data korekty</th>
+                                <th>Poprzednia ważność</th>
+                                <th>Nowa ważność</th>
+                                <th>Administrator</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var adjustment in ViewModel.ValidityAdjustments)
+                            {
+                                <tr>
+                                    <td>
+                                        @adjustment.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                                    </td>
+                                    <td>
+                                        @adjustment.PreviousValidTo.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                                    </td>
+                                    <td>
+                                        @adjustment.NewValidTo.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                                    </td>
+                                    <td>
+                                        @adjustment.AdminName
+                                        @adjustment.AdminSurname
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td colspan="4" class="text-muted small">
+                                        <strong>Powód:</strong>
+                                        @adjustment.Reason
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+        </div>
+    </div>
+}
+
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadAsync();
+    }
+
+    private readonly IReadOnlyList<TableColumn<AdminTicketDto>>
+        TicketColumns =
+    [
+        new()
+        {
+            Title = "ID",
+            Value = t => t.Id.ToString()
+        },
+        new()
+        {
+            Title = "Kupujący",
+            Value = t => $"{t.UserName} {t.UserSurname}"
+        },
+        new()
+        {
+            Title = "ID użytkownika",
+            Value = t => t.UserId.ToString()
+        },
+        new()
+        {
+            Title = "Rodzaj biletu",
+            Value = t => t.TicketTypeName
+        },
+        new()
+        {
+            Title = "Cena",
+            Value = t => $"{t.Price:N2} zł"
+        },
+        new()
+        {
+            Title = "Data zakupu",
+            Value = t => t.PurchasedAt.ToLocalTime()
+                .ToString("dd.MM.yyyy HH:mm")
+        },
+        new()
+        {
+            Title = "Status",
+            Value = t => t.IsValidated
+                ? "Aktywowany"
+                : "Nieaktywowany"
+        }
+    ];
+}

@@ -1,0 +1,402 @@
+@page "/vehicles"
+@using Microsoft.AspNetCore.Authorization
+@using VeloCity.Admin.ViewModels
+@using VeloCity.Admin.Models.Dto;
+@using VeloCity.Admin.Components.Shared
+@using VeloCity.Admin.Models.Filters
+@using VeloCity.Admin.Models.Tables
+@attribute [Authorize(Policy = "AdminOnly")]
+@inject VehiclesViewModel ViewModel
+
+<PageTitle>Pojazdy - VeloCity Admin</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold">Zarządzanie pojazdami</h2>
+        <p class="text-muted">
+            Lista pojazdów w systemie VeloCity
+        </p>
+    </div>
+
+    <button class="btn btn-primary" @onclick="ViewModel.OpenCreateForm">
+        + Dodaj pojazd
+    </button>
+</div>
+
+@if (ViewModel.SuccessMessage is not null)
+{
+    <div class="alert alert-success">
+        @ViewModel.SuccessMessage
+    </div>
+}
+
+@if (ViewModel.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ErrorMessage
+    </div>
+}
+
+@if (ViewModel.IsFormVisible)
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <h4 class="mb-3">
+                @(ViewModel.IsEditing
+                    ? "Edytuj pojazd"
+                    : "Dodaj nowy pojazd")
+            </h4>
+
+            <EditForm Model="ViewModel.Form"
+                      @key="ViewModel.Form"
+                      OnValidSubmit="ViewModel.SaveAsync">
+
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="mb-3">
+                    <label class="form-label">
+                        Numer boczny
+                    </label>
+
+                    <InputText class="form-control"
+                               @bind-Value="ViewModel.Form.SideNumber" />
+
+                    <ValidationMessage
+                        For="() => ViewModel.Form.SideNumber" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">
+                        Model pojazdu
+                    </label>
+
+                    <InputText class="form-control"
+                               @bind-Value="ViewModel.Form.Model" />
+
+                    <ValidationMessage
+                        For="() => ViewModel.Form.Model" />
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit"
+                            class="btn btn-primary"
+                            disabled="@ViewModel.IsSaving">
+                        @(ViewModel.IsSaving
+                            ? "Zapisywanie..."
+                            : "Zapisz pojazd")
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            disabled="@ViewModel.IsSaving"
+                            @onclick="ViewModel.CloseForm">
+                        Anuluj
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (ViewModel.IsLoading)
+{
+    <div class="alert alert-info">
+        Ładowanie pojazdów...
+    </div>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card p-3">
+                <span>Wszystkie pojazdy</span>
+                <h3>@ViewModel.TotalVehicles</h3>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-3">
+                <span>Aktywne</span>
+                <h3>@ViewModel.ActiveVehicles</h3>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-3">
+                <span>Nieaktywne</span>
+                <h3>@ViewModel.InactiveVehicles</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <div class="d-flex justify-content-end mb-3">
+                <button type="button"
+                        class="btn btn-outline-primary"
+                        @onclick="() => IsFilterPanelOpen = !IsFilterPanelOpen">
+                    @(IsFilterPanelOpen ? "Ukryj filtry" : "Pokaż filtry")
+                </button>
+            </div>
+
+            <div class="row g-3">
+                <div class="@(IsFilterPanelOpen ? "col-lg-9" : "col-12")">
+                    <div class="table-responsive">
+                        
+                        <DataTable TItem="VehicleDto"
+                                Items="@ViewModel.FilteredVehicles"
+                                Columns="@VehicleColumns"
+                                @bind-SortBy="ViewModel.SortBy"
+                                EmptyMessage="Nie znaleziono pojazdów spełniających wybrane kryteria.">
+
+                            <RowActions Context="vehicle">
+                                <div class="d-flex gap-2">
+
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            disabled="@(!vehicle.IsActive ||
+                                                        ViewModel.IsActivating ||
+                                                        ViewModel.IsDeactivating ||
+                                                        ViewModel.IsSaving)"
+                                            title="@(vehicle.IsActive
+                                                ? "Edytuj pojazd"
+                                                : "Najpierw aktywuj pojazd, aby go edytować.")"
+                                            @onclick="() => ViewModel.OpenEditForm(vehicle)">
+                                        Edytuj
+                                    </button>
+
+                                    @if (vehicle.IsActive)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-danger"
+                                                disabled="@(ViewModel.IsActivating ||
+                                                            ViewModel.IsDeactivating)"
+                                                @onclick="() => AskDeactivate(vehicle)">
+                                            Dezaktywuj
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-success"
+                                                disabled="@(ViewModel.IsActivating ||
+                                                            ViewModel.IsDeactivating)"
+                                                @onclick="() => AskActivate(vehicle)">
+                                            Aktywuj
+                                        </button>
+                                    }
+                                </div>
+                            </RowActions>
+                        </DataTable>
+                    </div>
+                </div>
+
+                @if (IsFilterPanelOpen)
+                {
+                    <div class="col-lg-3">
+                        <TableFilterPanel
+                            @bind-SearchTerm="ViewModel.SearchTerm"
+                            @bind-StatusFilter="ViewModel.StatusFilter"
+                            @bind-SortBy="ViewModel.SortBy"
+                            SearchPlaceholder="Numer boczny lub model..."
+                            StatusOptions="@VehicleStatusOptions"
+                            SortOptions="@VehicleSortOptions"
+                            OnReset="ViewModel.ClearFilters" />
+                    </div>
+                }
+            </div>
+
+            @if (VehicleToDeactivate is not null)
+            {
+                <div class="card border-danger shadow-sm mt-4">
+                    <div class="card-body">
+                        <h5>Potwierdzenie dezaktywacji</h5>
+
+                        <p>
+                            Czy na pewno chcesz dezaktywować pojazd
+                            <strong>@VehicleToDeactivate.SideNumber</strong>?
+                        </p>
+
+                        <p class="text-muted">
+                            Pojazd pozostanie w bazie danych,
+                            ale nie będzie już aktywny.
+                        </p>
+
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-danger"
+                                    disabled="@ViewModel.IsDeactivating"
+                                    @onclick="ConfirmDeactivate">
+                                Potwierdź
+                            </button>
+
+                            <button class="btn btn-secondary"
+                                    disabled="@ViewModel.IsDeactivating"
+                                    @onclick="CancelDeactivate">
+                                Anuluj
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (VehicleToActivate is not null)
+            {
+                <div class="card border-success shadow-sm mt-4">
+                    <div class="card-body">
+                        <h5>Potwierdzenie aktywacji</h5>
+
+                        <p>
+                            Czy na pewno chcesz ponownie aktywować pojazd
+                            <strong>@VehicleToActivate.SideNumber</strong>?
+                        </p>
+
+                        <p class="text-muted">
+                            Po aktywacji pojazd będzie ponownie dostępny
+                            w systemie VeloCity.
+                        </p>
+
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-success"
+                                    disabled="@ViewModel.IsActivating"
+                                    @onclick="ConfirmActivate">
+                                Potwierdź aktywację
+                            </button>
+
+                            <button class="btn btn-secondary"
+                                    disabled="@ViewModel.IsActivating"
+                                    @onclick="CancelActivate">
+                                Anuluj
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadAsync();
+    }
+
+    private VehicleDto? VehicleToDeactivate;
+
+    private void AskDeactivate(VehicleDto vehicle)
+    {
+        VehicleToActivate = null;
+        VehicleToDeactivate = vehicle;
+    }
+
+    private void CancelDeactivate()
+    {
+        VehicleToDeactivate = null;
+    }
+
+    private async Task ConfirmDeactivate()
+    {
+        if (VehicleToDeactivate is null)
+            return;
+
+        var id = VehicleToDeactivate.Id;
+
+        await ViewModel.DeactivateAsync(id);
+
+        if (ViewModel.ErrorMessage is null)
+            VehicleToDeactivate = null;
+    }
+
+    private VehicleDto? VehicleToActivate;
+
+    private void AskActivate(VehicleDto vehicle)
+    {
+        VehicleToDeactivate = null;
+        VehicleToActivate = vehicle;
+    }
+
+    private void CancelActivate()
+    {
+        VehicleToActivate = null;
+    }
+
+    private async Task ConfirmActivate()
+    {
+        if (VehicleToActivate is null)
+            return;
+
+        var id = VehicleToActivate.Id;
+
+        await ViewModel.ActivateAsync(id);
+
+        if (ViewModel.ErrorMessage is null)
+        {
+            VehicleToActivate = null;
+        }
+    }
+
+    private bool IsFilterPanelOpen = true;
+
+    private readonly List<FilterOption> VehicleStatusOptions =
+    [
+        new("all", "Wszystkie"),
+        new("active", "Aktywne"),
+        new("inactive", "Nieaktywne")
+    ];
+
+    private readonly List<FilterOption> VehicleSortOptions =
+    [
+        new("side-asc", "Numer boczny A–Z"),
+        new("side-desc", "Numer boczny Z–A"),
+        new("model-asc", "Model A–Z"),
+        new("model-desc", "Model Z–A"),
+        new("id-asc", "ID rosnąco"),
+        new("id-desc", "ID malejąco")
+    ];
+
+    private readonly IReadOnlyList<TableColumn<VehicleDto>> VehicleColumns =
+    [
+        new()
+        {
+            Title = "ID",
+            Value = v => v.Id.ToString(),
+            SortKey = "id"
+        },
+        new()
+        {
+            Title = "Numer boczny",
+            Value = v => v.SideNumber,
+            SortKey = "side"
+        },
+        new()
+        {
+            Title = "Model",
+            Value = v => v.Model,
+            SortKey = "model"
+        },
+        new()
+        {
+            Title = "Status",
+            Value = v => v.IsActive ? "Aktywny" : "Nieaktywny",
+            Template = v => builder =>
+            {
+                builder.OpenElement(0, "span");
+
+                builder.AddAttribute(
+                    1,
+                    "class",
+                    v.IsActive
+                        ? "badge bg-success"
+                        : "badge bg-secondary");
+
+                builder.AddContent(
+                    2,
+                    v.IsActive ? "Aktywny" : "Nieaktywny");
+
+                builder.CloseElement();
+            }
+        }
+    ];
+
+}

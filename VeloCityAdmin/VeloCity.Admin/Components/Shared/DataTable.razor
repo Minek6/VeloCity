@@ -1,0 +1,248 @@
+@typeparam TItem
+@using VeloCity.Admin.Models.Tables
+
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                @foreach (var column in Columns)
+                {
+                    <th scope="col">
+                        @if (!string.IsNullOrWhiteSpace(column.SortKey))
+                        {
+                            <button type="button"
+                                    class="btn btn-link p-0 text-decoration-none"
+                                    @onclick="() => Sort(column)">
+                                @column.Title
+                                
+                                @if (SortBy == $"{column.SortKey}-asc")
+                                {
+                                    <span aria-label="Rosnąco">↑</span>
+                                }
+                                else if (SortBy == $"{column.SortKey}-desc")
+                                {
+                                    <span aria-label="Malejąco">↓</span>
+                                }
+                            </button>
+                        }
+                        else
+                        {
+                            @column.Title
+                        }
+                    </th>
+                }
+
+                @if (RowActions is not null)
+                {
+                    <th scope="col">Akcje</th>
+                }
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (PagedItems.Count == 0)
+            {
+                <tr>
+                    <td colspan="@(Columns.Count + (RowActions is null ? 0 : 1))"
+                        class="text-center text-muted py-4">
+                        @EmptyMessage
+                    </td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var item in PagedItems)
+                {
+                    <tr>
+                        @foreach (var column in Columns)
+                        {
+                            <td>
+                                @if (column.Template is not null)
+                                {
+                                    @column.Template(item)
+                                }
+                                else
+                                {
+                                    @column.Value(item)
+                                }
+                            </td>
+                        }
+
+                        @if (RowActions is not null)
+                        {
+                            <td>
+                                @RowActions(item)
+                            </td>
+                        }
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-3">
+
+    <span class="text-muted small">
+        Wyświetlane: @PagedItems.Count z @(ServerPagination ? TotalItemCount : Items.Count())
+    </span>
+
+    <div class="d-flex align-items-center gap-2">
+        <label class="form-label mb-0">Na stronę:</label>
+
+        <select class="form-select form-select-sm"
+                style="width: 85px"
+                value="@EffectivePageSize"
+                @onchange="ChangePageSize">
+            <option value="10">10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+        </select>
+
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary"
+                disabled="@(SafePage <= 1)"
+                @onclick="PreviousPage">
+            Poprzednia
+        </button>
+
+        <span class="small">
+            @SafePage / @TotalPages
+        </span>
+
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary"
+                disabled="@(SafePage >= TotalPages)"
+                @onclick="NextPage">
+            Następna
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IEnumerable<TItem> Items { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TableColumn<TItem>> Columns { get; set; } = [];
+
+    [Parameter]
+    public RenderFragment<TItem>? RowActions { get; set; }
+
+    [Parameter]
+    public string EmptyMessage { get; set; }
+        = "Brak danych do wyświetlenia.";
+
+    [Parameter]
+    public string SortBy { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> SortByChanged { get; set; }
+
+    [Parameter]
+    public bool ServerPagination { get; set; } = false;
+
+    [Parameter]
+    public int ServerPageNumber { get; set; } = 1;
+
+    [Parameter]
+    public int ServerPageSize { get; set; } = 10;
+
+    [Parameter]
+    public int TotalItemCount { get; set; }
+
+    [Parameter]
+    public EventCallback<int> ServerPageNumberChanged { get; set; }
+
+    [Parameter]
+    public EventCallback<int> ServerPageSizeChanged { get; set; }
+
+    private int CurrentPage = 1;
+    private int PageSize = 10;
+
+    private int EffectivePageSize =>
+        Math.Max(1, ServerPagination ? ServerPageSize : PageSize);
+
+    private int TotalPages =>
+        Math.Max(1, (int)Math.Ceiling(
+            (ServerPagination ? TotalItemCount : Items.Count())
+            / (double)EffectivePageSize));
+
+    private int SafePage =>
+        Math.Clamp(
+            ServerPagination ? ServerPageNumber : CurrentPage,
+            1,
+            TotalPages);
+
+    private List<TItem> PagedItems =>
+        ServerPagination
+            ? Items.ToList()
+            : Items
+                .Skip((SafePage - 1) * PageSize)
+                .Take(PageSize)
+                .ToList();
+    
+    private async Task Sort(TableColumn<TItem> column)
+    {
+        if (string.IsNullOrWhiteSpace(column.SortKey))
+            return;
+
+        var ascending = $"{column.SortKey}-asc";
+        var descending = $"{column.SortKey}-desc";
+
+        var newSort = SortBy == ascending
+            ? descending
+            : ascending;
+
+        CurrentPage = 1;
+
+        await SortByChanged.InvokeAsync(newSort);
+    }
+
+    private async Task ChangePageSize(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var size)
+            || size <= 0)
+            return;
+
+        if (ServerPagination)
+        {
+            await ServerPageSizeChanged.InvokeAsync(size);
+        }
+        else
+        {
+            PageSize = size;
+            CurrentPage = 1;
+        }
+    }
+
+    private async Task PreviousPage()
+    {
+        if (SafePage <= 1)
+            return;
+
+        if (ServerPagination)
+        {
+            await ServerPageNumberChanged.InvokeAsync(SafePage - 1);
+        }
+        else
+        {
+            CurrentPage = SafePage - 1;
+        }
+    }
+
+    private async Task NextPage()
+    {
+        if (SafePage >= TotalPages)
+            return;
+
+        if (ServerPagination)
+        {
+            await ServerPageNumberChanged.InvokeAsync(SafePage + 1);
+        }
+        else
+        {
+            CurrentPage = SafePage + 1;
+        }
+    }
+}

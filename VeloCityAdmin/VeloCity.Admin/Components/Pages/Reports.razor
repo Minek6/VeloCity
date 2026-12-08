@@ -1,0 +1,390 @@
+@page "/reports"
+@using Microsoft.AspNetCore.Authorization
+@using VeloCity.Admin.ViewModels
+@attribute [Authorize(Policy = "AdminOnly")]
+@inject ReportsViewModel ViewModel
+
+<PageTitle>Raporty — VeloCity.Admin</PageTitle>
+
+<div class="mb-4">
+    <h2 class="fw-bold">Raporty i statystyki</h2>
+    <p class="text-muted">
+        Analiza sprzedaży biletów w systemie VeloCity
+    </p>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+
+        <div class="d-flex justify-content-between
+                    align-items-center flex-wrap gap-3">
+
+            <div>
+                <h5 class="mb-1">Zakres raportu</h5>
+                <p class="text-muted small mb-0">
+                    Wybierz okres analizy sprzedaży.
+                </p>
+            </div>
+
+            <div class="btn-group" role="group">
+                <button type="button"
+                        class="btn @(!ViewModel.IsCustomPeriod && ViewModel.SelectedPeriod == 7
+                            ? "btn-primary"
+                            : "btn-outline-primary")"
+                        disabled="@ViewModel.IsLoading"
+                        @onclick="() => ViewModel.ChangePeriodAsync(7)">
+                    7 dni
+                </button>
+
+                <button type="button"
+                        class="btn @(!ViewModel.IsCustomPeriod && ViewModel.SelectedPeriod == 30
+                            ? "btn-primary"
+                            : "btn-outline-primary")"
+                        disabled="@ViewModel.IsLoading"
+                        @onclick="() => ViewModel.ChangePeriodAsync(30)">
+                    30 dni
+                </button>
+
+                <button type="button"
+                        class="btn @(ViewModel.IsCustomPeriod
+                            ? "btn-primary"
+                            : "btn-outline-primary")"
+                        disabled="@ViewModel.IsLoading"
+                        @onclick="ViewModel.SelectCustomPeriod">
+                    Własny zakres
+                </button>
+            </div>
+
+        </div>
+
+        <div class="row g-3 mt-3">
+
+            @if (ViewModel.IsCustomPeriod)
+            {
+                <div class="col-md-3">
+                    <label class="form-label">Data od</label>
+                    <input type="date"
+                        class="form-control"
+                        @bind="ViewModel.FromDate" />
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Data do</label>
+                    <input type="date"
+                        class="form-control"
+                        @bind="ViewModel.ToDate" />
+                </div>
+            }
+
+            <div class="col-md-3">
+                <label class="form-label">Rodzaj biletu</label>
+
+                <select class="form-select"
+                        @bind="ViewModel.TicketTypeIdFilter"
+                        disabled="@ViewModel.IsLoadingTicketTypes">
+
+                    <option value="">Wszystkie rodzaje</option>
+
+                    @foreach (var ticketType in ViewModel.TicketTypes
+                        .OrderBy(t => t.Name))
+                    {
+                        <option value="@ticketType.Id">
+                            @ticketType.Name
+                            @(!ticketType.IsActive ? " (nieaktywny)" : "")
+                        </option>
+                    }
+
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Status aktywacji</label>
+                <select class="form-select"
+                        @bind="ViewModel.ValidationStatusFilter">
+                    <option value="all">Wszystkie</option>
+                    <option value="validated">Aktywowane</option>
+                    <option value="not-validated">Nieaktywowane</option>
+                </select>
+            </div>
+
+            <div class="col-12">
+                
+                <div class="d-flex gap-2 flex-wrap">
+
+                    <button type="button"
+                            class="btn btn-primary"
+                            disabled="@ViewModel.IsLoading"
+                            @onclick="ViewModel.ApplyFiltersAsync">
+                        Zastosuj filtry
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            disabled="@ViewModel.IsLoading"
+                            @onclick="ViewModel.ClearFiltersAsync">
+                        Wyczyść filtry
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+</div>
+
+@if (ViewModel.TicketTypesErrorMessage is not null)
+{
+    <div class="alert alert-warning mt-3">
+        @ViewModel.TicketTypesErrorMessage
+    </div>
+}
+
+@if (!ViewModel.IsLoading && ViewModel.ErrorMessage is null)
+{
+    <p class="text-muted small mb-3">
+        Raport za okres:
+        <strong>
+            @ViewModel.TicketSales.FirstOrDefault()?.Date.ToString("dd.MM.yyyy")
+            -
+            @ViewModel.TicketSales.LastOrDefault()?.Date.ToString("dd.MM.yyyy")
+        </strong>
+    </p>
+}
+
+@if (ViewModel.IsLoading)
+{
+    <div class="alert alert-info">
+        Ładowanie raportów...
+    </div>
+}
+else if (ViewModel.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ErrorMessage
+    </div>
+}
+
+else
+{
+    <div class="row g-4 mb-4">
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <div class="text-muted mb-2">
+                        Wartość sprzedaży
+                    </div>
+
+                    <h3 class="fw-bold mb-0">
+                        @ViewModel.TotalSales.ToString("N2") zł
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <div class="text-muted mb-2">
+                        Sprzedane bilety
+                    </div>
+
+                    <h3 class="fw-bold mb-0">
+                        @ViewModel.TicketsSold
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body p-4">
+                    <div class="text-muted mb-2">
+                        Średnia cena biletu
+                    </div>
+
+                    <h3 class="fw-bold mb-0">
+                        @ViewModel.AverageTicketPrice.ToString("N2") zł
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+    </div>
+}
+
+
+@if (!ViewModel.IsLoading &&
+     ViewModel.ErrorMessage is null)
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+
+            <div class="mb-4">
+                <h5 class="fw-bold mb-1">
+                    Wykres sprzedaży biletów
+                </h5>
+
+                <p class="text-muted mb-0">
+                    Dzienna wartość sprzedaży w PLN
+                </p>
+            </div>
+
+            @{
+                var maxAmount = ViewModel.TicketSales.Count > 0
+                    ? ViewModel.TicketSales.Max(x => x.TotalAmount)
+                    : 0m;
+            }
+
+            @if (ViewModel.TicketSales.Count > 0)
+            {
+                <div class="overflow-auto">
+                    <div class="d-flex align-items-end gap-2"
+                         style="height:280px; min-width:650px;">
+
+                        @foreach (var day in ViewModel.TicketSales)
+                        {
+                            var height = maxAmount > 0
+                                ? (double)(day.TotalAmount / maxAmount * 100)
+                                : 0;
+
+                            var heightValue = height.ToString(
+                                "0.##",
+                                System.Globalization.CultureInfo.InvariantCulture);
+
+                            <div class="d-flex flex-column
+                                        align-items-center flex-fill h-100"
+                                 style="min-width:12px;">
+
+                                <div class="d-flex align-items-end
+                                            justify-content-center
+                                            w-100 flex-grow-1"
+                                     style="min-height:0;">
+
+                                    <div class="bg-primary rounded-top"
+                                         style="width:75%;
+                                                height:@(heightValue)%;"
+                                         title="@($"{day.Date:dd.MM.yyyy}: {day.TotalAmount:N2} zł, {day.TicketsSold} biletów")">
+                                    </div>
+
+                                </div>
+
+                                <small class="text-muted mt-2"
+                                       style="font-size:10px; white-space:nowrap;">
+                                    @day.Date.ToString(
+                                        ViewModel.SelectedPeriod == 7
+                                            ? "dd.MM"
+                                            : "dd")
+                                </small>
+
+                            </div>
+                        }
+
+                    </div>
+                </div>
+            }
+            else
+            {
+                <p class="text-muted">
+                    Brak danych sprzedaży w wybranym okresie.
+                </p>
+            }
+
+        </div>
+    </div>
+}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+
+        <h5 class="fw-bold mb-1">
+            Ranking najpopularniejszych biletów
+        </h5>
+
+        <p class="text-muted mb-4">
+            Sprzedaż według rodzaju biletu
+            w wybranym okresie
+        </p>
+
+        @if (ViewModel.IsLoadingRanking)
+        {
+            <p class="text-muted">Ładowanie rankingu...</p>
+        }
+        else if (ViewModel.RankingErrorMessage is not null)
+        {
+            <div class="alert alert-danger">
+                @ViewModel.RankingErrorMessage
+            </div>
+        }
+        else if (ViewModel.TicketTypeRanking.Count == 0)
+        {
+            <p class="text-muted">
+                Brak sprzedaży dla wybranych filtrów.
+            </p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Pozycja</th>
+                            <th>Rodzaj biletu</th>
+                            <th class="text-end">Sprzedano</th>
+                            <th class="text-end">Wartość</th>
+                            <th style="min-width:160px">Udział</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in ViewModel.TicketTypeRanking
+                            .Select((value, index) => new
+                            {
+                                Value = value,
+                                Position = index + 1
+                            }))
+                        {
+                            <tr>
+                                <td>@item.Position</td>
+                                <td>@item.Value.TicketTypeName</td>
+                                <td class="text-end">
+                                    @item.Value.TicketsSold
+                                </td>
+                                <td class="text-end">
+                                    @item.Value.TotalAmount.ToString("N2") zł
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress flex-grow-1"
+                                             style="height:8px">
+                                            <div class="progress-bar"
+                                                 style="width:@(item.Value.Percentage.ToString(
+                                                     System.Globalization.CultureInfo.InvariantCulture))%">
+                                            </div>
+                                        </div>
+                                        <span class="small">
+                                            @item.Value.Percentage.ToString("N1")%
+                                        </span>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+
+@code {
+    
+    protected override async Task OnInitializedAsync()
+    {
+        await Task.WhenAll(
+            ViewModel.LoadAsync(),
+            ViewModel.LoadTicketTypesAsync());
+    }
+
+}

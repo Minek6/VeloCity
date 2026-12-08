@@ -1,0 +1,347 @@
+﻿@page "/"
+@using Microsoft.AspNetCore.Authorization
+@using VeloCity.Admin.ViewModels
+@using VeloCity.Admin.Components.Shared
+@inject DashboardViewModel ViewModel
+@implements IAsyncDisposable
+@attribute [Authorize(Roles = "Admin")]
+<PageTitle>Dashboard - VeloCity Admin</PageTitle>
+
+<h2 class="fw-bold mb-4">Dashboard</h2>
+
+@if (ViewModel.IsLoading)
+{
+    <div class="alert alert-info">
+        Ładowanie statystyk...
+    </div>
+}
+else if (ViewModel.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ErrorMessage
+    </div>
+}
+else
+{
+    <StatCarousel Items="@ViewModel.CarouselItems" />
+}
+
+<div class="card border-0 shadow-sm mt-4">
+    <div class="card-body p-4">
+
+        <div class="d-flex justify-content-between
+                    align-items-center flex-wrap gap-3 mb-4">
+
+            <h4 class="fw-bold mb-0">
+                Sprzedaż biletów
+            </h4>
+
+            <div class="btn-group">
+                <button type="button"
+                        class="btn @(ViewModel.SelectedSalesPeriod == 7
+                            ? "btn-primary"
+                            : "btn-outline-primary")"
+                        disabled="@ViewModel.IsLoadingSales"
+                        @onclick="() => ViewModel.ChangeSalesPeriodAsync(7)">
+                    7 dni
+                </button>
+
+                <button type="button"
+                        class="btn @(ViewModel.SelectedSalesPeriod == 30
+                            ? "btn-primary"
+                            : "btn-outline-primary")"
+                        disabled="@ViewModel.IsLoadingSales"
+                        @onclick="() => ViewModel.ChangeSalesPeriodAsync(30)">
+                    30 dni
+                </button>
+            </div>
+
+        </div>
+
+
+        @if (ViewModel.IsLoadingSales)
+        {
+            <p>Ładowanie danych sprzedaży...</p>
+        }
+        else if (ViewModel.SalesErrorMessage is not null)
+        {
+            <div class="alert alert-danger">
+                @ViewModel.SalesErrorMessage
+            </div>
+        }
+        else
+        {
+            <div class="row g-3 mb-4">
+
+                <div class="col-md-6">
+                    <div class="text-muted small">
+                        Wartość sprzedaży w okresie
+                    </div>
+                    <h3 class="fw-bold">
+                        @ViewModel.SalesPeriodTotal.ToString("N2") zł
+                    </h3>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="text-muted small">
+                        Liczba sprzedanych biletów
+                    </div>
+                    <h3 class="fw-bold">
+                        @ViewModel.SalesPeriodTicketCount
+                    </h3>
+                </div>
+
+            </div>
+
+            @if (ViewModel.TicketSales.Count > 0)
+            {
+                <div class="overflow-auto">
+                    <div class="d-flex align-items-end gap-2"
+                         style="height:260px; min-width:650px;">
+
+                        @foreach (var day in ViewModel.TicketSales)
+                        {
+                            var height = ViewModel.MaxSalesAmount > 0
+                                ? (double)(day.TotalAmount /
+                                    ViewModel.MaxSalesAmount * 100)
+                                : 0;
+
+                            <div class="d-flex flex-column align-items-center flex-fill h-100"
+                                 style="min-width:12px;">
+
+                                <div class="d-flex align-items-end justify-content-center w-100 flex-grow-1"
+                                     style="min-height:0;">
+
+                                    <div class="bg-primary rounded-top"
+                                         style="width:75%;
+                                                height:@(height.ToString(System.Globalization.CultureInfo.InvariantCulture))%;
+                                                min-height:@(day.TotalAmount > 0 ? "2px" : "0");"
+                                         title="@($"{day.Date:dd.MM.yyyy}: {day.TotalAmount:N2} zł, {day.TicketsSold} biletów")">
+                                    </div>
+
+                                </div>
+
+                                <small class="text-muted mt-2"
+                                       style="font-size:10px; white-space:nowrap;">
+                                    @day.Date.ToString(
+                                        ViewModel.SelectedSalesPeriod == 7
+                                            ? "dd.MM"
+                                            : "dd")
+                                </small>
+
+                            </div>
+                        }
+
+                    </div>
+                </div>
+            }
+            else
+            {
+                <p class="text-muted">
+                    Brak danych sprzedaży w wybranym okresie.
+                </p>
+            }
+        }
+
+    </div>
+</div>
+
+
+<div class="card border-0 shadow-sm mt-4 mb-4">
+    <div class="card-body p-4">
+
+        <div class="d-flex justify-content-between
+                    align-items-center flex-wrap gap-3 mb-4">
+
+            <div>
+                <h4 class="fw-bold mb-1">Stan systemu</h4>
+                <p class="text-muted mb-0">
+                    Monitorowanie dostępności usług VeloCity
+                </p>
+            </div>
+
+            <button type="button"
+                    class="btn btn-outline-primary btn-sm"
+                    disabled="@ViewModel.IsLoadingHealth"
+                    @onclick="RefreshHealthAsync">
+                @(ViewModel.IsLoadingHealth
+                    ? "Sprawdzanie..."
+                    : "Sprawdź ponownie")
+            </button>
+
+        </div>
+
+        <div class="row g-3">
+
+            <div class="col-md-6">
+                <div class="border rounded-3 p-4 h-100">
+
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <i class="bi bi-hdd-network fs-4"></i>
+                        <h5 class="mb-0">Backend API</h5>
+                    </div>
+
+                    @if (ViewModel.IsBackendAvailable == true)
+                    {
+                        <div class="text-success fw-semibold mb-2">
+                            ● Dostępny
+                        </div>
+
+                        <p class="text-muted small mb-0">
+                            Czas odpowiedzi:
+                            @ViewModel.BackendResponseTimeMs ms
+                        </p>
+                    }
+                    else if (ViewModel.IsBackendAvailable == false)
+                    {
+                        <div class="text-danger fw-semibold">
+                            ● Niedostępny lub nieprawidłowa odpowiedź
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-secondary fw-semibold">
+                            ● Nie można określić
+                        </div>
+                    }
+
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="border rounded-3 p-4 h-100">
+
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <i class="bi bi-database fs-4"></i>
+                        <h5 class="mb-0">PostgreSQL</h5>
+                    </div>
+
+                    @if (ViewModel.IsBackendAvailable == true &&
+                         ViewModel.SystemHealth is not null)
+                    {
+                        @if (ViewModel.SystemHealth.DatabaseConnected)
+                        {
+                            <div class="text-success fw-semibold mb-2">
+                                ● Połączono
+                            </div>
+
+                            <p class="text-muted small mb-0">
+                                Czas sprawdzenia:
+                                @ViewModel.SystemHealth.DatabaseResponseTimeMs ms
+                            </p>
+                        }
+                        else
+                        {
+                            <div class="text-danger fw-semibold">
+                                ● Brak połączenia z bazą danych
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="text-secondary fw-semibold">
+                            ● Nie można sprawdzić
+                        </div>
+                    }
+
+                </div>
+            </div>
+
+        </div>
+
+        @if (ViewModel.SystemHealthErrorMessage is not null)
+        {
+            <div class="alert alert-warning mt-3 mb-0">
+                @ViewModel.SystemHealthErrorMessage
+            </div>
+        }
+
+        <div class="text-muted small mt-3">
+            @if (ViewModel.LastHealthCheck.HasValue)
+            {
+                <span>
+                    Ostatnia próba:
+                    @TimeZoneInfo.ConvertTimeBySystemTimeZoneId(
+                        ViewModel.LastHealthCheck.Value,
+                        "Europe/Warsaw").ToString("dd.MM.yyyy HH:mm:ss")
+                </span>
+            }
+            else
+            {
+                <span>Oczekiwanie na pierwszy pomiar.</span>
+            }
+        </div>
+
+    </div>
+</div>
+
+@code {
+    private CancellationTokenSource? _healthMonitorCts;
+    private Task? _healthMonitorTask;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadAsync();
+
+        _healthMonitorCts = new CancellationTokenSource();
+
+        _healthMonitorTask = MonitorHealthAsync(
+            _healthMonitorCts.Token);
+    }
+
+    private async Task MonitorHealthAsync(
+        CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(
+            TimeSpan.FromSeconds(60));
+
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (cancellationToken.IsCancellationRequested)
+                        return;
+
+                    await ViewModel.LoadSystemHealthAsync();
+
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+            // Zakończenie monitorowania po opuszczeniu strony.
+        }
+    }
+
+    private async Task RefreshHealthAsync()
+    {
+        await ViewModel.LoadSystemHealthAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_healthMonitorCts is null)
+            return;
+
+        await _healthMonitorCts.CancelAsync();
+
+        if (_healthMonitorTask is not null)
+        {
+            try
+            {
+                await _healthMonitorTask;
+            }
+            catch (OperationCanceledException)
+            {
+                // Oczekiwane zakończenie monitorowania.
+            }
+        }
+
+        _healthMonitorCts.Dispose();
+    }
+
+}

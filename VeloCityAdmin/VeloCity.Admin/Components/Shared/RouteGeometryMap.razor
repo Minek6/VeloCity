@@ -1,0 +1,90 @@
+@using Microsoft.JSInterop
+@using VeloCity.Admin.Models.Dto
+
+@implements IAsyncDisposable
+
+@inject IJSRuntime JS
+
+<div class="mt-3">
+
+    <div @ref="MapElement"
+         style="height: 400px;
+                width: 100%;
+                border-radius: 12px;
+                overflow: hidden;">
+    </div>
+
+    @if (ErrorMessage is not null)
+    {
+        <div class="alert alert-danger mt-2">
+            @ErrorMessage
+        </div>
+    }
+
+    <small class="text-muted">
+
+        Przebieg trasy wyznaczony przez OSRM.
+
+    </small>
+
+</div>
+
+@code {
+
+    [Parameter, EditorRequired]
+    public RouteGeometryDto Geometry { get; set; }
+        = default!;
+
+    [Parameter, EditorRequired]
+    public List<RouteWaypointDto> Waypoints { get; set; }
+        = new();
+
+    private ElementReference MapElement;
+
+    private IJSObjectReference? Module;
+
+    private string? ErrorMessage;
+
+    protected override async Task OnAfterRenderAsync(
+        bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            Module = await JS
+                .InvokeAsync<IJSObjectReference>(
+                    "import",
+                    "./js/routeGeometryMap.js");
+
+            await Module.InvokeVoidAsync(
+                "render",
+                MapElement,
+                Geometry,
+                Waypoints);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage =
+                $"Nie udało się wyświetlić mapy: {ex.Message}";
+
+            StateHasChanged();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Module is not null)
+        {
+            try
+            {
+                await Module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // Użytkownik opuścił stronę.
+            }
+        }
+    }
+}

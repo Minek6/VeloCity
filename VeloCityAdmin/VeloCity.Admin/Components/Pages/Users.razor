@@ -1,0 +1,494 @@
+@page "/users"
+@using Microsoft.AspNetCore.Authorization
+@using VeloCity.Admin.Models.Dto
+@using VeloCity.Admin.Models.Filters
+@using VeloCity.Admin.Models.Tables
+@using VeloCity.Admin.Components.Shared
+@using VeloCity.Admin.ViewModels
+@using VeloCity.Admin.Models.Forms
+
+@attribute [Authorize(Policy = "AdminOnly")]
+@inject UsersViewModel ViewModel
+
+<PageTitle>Użytkownicy - VeloCity Admin</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold">Zarządzanie użytkownikami</h2>
+        <p class="text-muted">
+            Lista użytkowników systemu VeloCity
+        </p>
+    </div>
+
+    <button type="button"
+            class="btn btn-primary"
+            @onclick="ViewModel.OpenCreateForm">
+        + Dodaj użytkownika
+    </button>
+</div>
+
+@if (ViewModel.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ErrorMessage
+    </div>
+}
+
+@if (ViewModel.IsCreateFormVisible)
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+
+            <h4 class="mb-3">Dodaj nowego użytkownika</h4>
+
+            <EditForm Model="ViewModel.CreateForm"
+                      @key="ViewModel.CreateForm"
+                      OnValidSubmit="ViewModel.CreateUserAsync">
+
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="row g-3 mb-3">
+
+                    <div class="col-md-6">
+                        <label class="form-label">Imię</label>
+
+                        <InputText class="form-control"
+                                   @bind-Value="ViewModel.CreateForm.Name" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Nazwisko</label>
+
+                        <InputText class="form-control"
+                                   @bind-Value="ViewModel.CreateForm.Surname" />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label">Adres e-mail</label>
+
+                        <InputText class="form-control"
+                                   type="email"
+                                   @bind-Value="ViewModel.CreateForm.Email" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Hasło</label>
+
+                        <InputText class="form-control"
+                                   type="password"
+                                   autocomplete="new-password"
+                                   @bind-Value="ViewModel.CreateForm.Password" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Potwierdź hasło</label>
+
+                        <InputText class="form-control"
+                                   type="password"
+                                   autocomplete="new-password"
+                                   @bind-Value="ViewModel.CreateForm.ConfirmPassword" />
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label">Rola użytkownika</label>
+
+                        <InputSelect class="form-select"
+                                     @bind-Value="ViewModel.CreateForm.Role">
+
+                            <option value="Passenger">Pasażer</option>
+                            <option value="Driver">Kierowca</option>
+                            <option value="Admin">Administrator</option>
+
+                        </InputSelect>
+                    </div>
+
+                </div>
+
+                <div class="d-flex gap-2">
+
+                    <button type="submit"
+                            class="btn btn-primary"
+                            disabled="@ViewModel.IsCreating">
+                        @(ViewModel.IsCreating
+                            ? "Tworzenie..."
+                            : "Utwórz użytkownika")
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            disabled="@ViewModel.IsCreating"
+                            @onclick="ViewModel.CloseCreateForm">
+                        Anuluj
+                    </button>
+
+                </div>
+
+            </EditForm>
+        </div>
+    </div>
+}
+
+<div class="card p-3 mb-4">
+    <span>Wszystkie konta</span>
+    <h3>@ViewModel.TotalCount</h3>
+</div>
+
+
+<div class="d-flex justify-content-end mb-3">
+    <button type="button"
+            class="btn btn-outline-primary"
+            @onclick="() => IsFilterPanelOpen = !IsFilterPanelOpen">
+        @(IsFilterPanelOpen ? "Ukryj filtry" : "Pokaż filtry")
+    </button>
+</div>
+
+<div class="row g-3">
+    <div class="@(IsFilterPanelOpen ? "col-lg-9" : "col-12")">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+
+                @if (ViewModel.IsLoading)
+                {
+                    <p class="text-muted">
+                        Ładowanie użytkowników...
+                    </p>
+                }
+
+                <DataTable TItem="UserDto"
+                           Items="@ViewModel.Users"
+                           Columns="@UserColumns"
+                           ServerPagination="true"
+                           ServerPageNumber="@ViewModel.PageNumber"
+                           ServerPageSize="@ViewModel.PageSize"
+                           TotalItemCount="@ViewModel.TotalCount"
+                           ServerPageNumberChanged="ViewModel.ChangePageAsync"
+                           ServerPageSizeChanged="ViewModel.ChangePageSizeAsync"
+                           EmptyMessage="Brak użytkowników spełniających wybrane kryteria.">
+                    <RowActions Context="user">
+                        <button type="button"
+                                class="btn btn-sm btn-outline-primary"
+                                disabled="@(ViewModel.IsLoadingDetails || ViewModel.IsSaving)"
+                                @onclick="() => ViewModel.OpenDetailsAsync(user.Id)">
+                            Szczegóły
+                        </button>
+                    </RowActions>
+                </DataTable>
+            </div>
+        </div>
+    </div>
+
+    @if (IsFilterPanelOpen)
+    {
+        <div class="col-lg-3">
+            <TableFilterPanel
+                SearchTerm="@ViewModel.SearchTerm"
+                SearchTermChanged="ViewModel.SetSearchAsync"
+                StatusFilter="@ViewModel.StatusFilter"
+                StatusFilterChanged="ViewModel.SetStatusAsync"
+                SortBy="@ViewModel.SortBy"
+                SortByChanged="ViewModel.SetSortAsync"
+                SearchPlaceholder="Imię, nazwisko lub e-mail..."
+                StatusOptions="@UserStatusOptions"
+                SortOptions="@UserSortOptions"
+                OnReset="ViewModel.ClearFiltersAsync" />
+        </div>
+    }
+</div>
+
+
+@if (ViewModel.IsLoadingDetails)
+{
+    <div class="alert alert-info mt-4">
+        Ładowanie szczegółów użytkownika...
+    </div>
+}
+
+@if (ViewModel.DetailsErrorMessage is not null)
+{
+    <div class="alert alert-danger mt-4">
+        @ViewModel.DetailsErrorMessage
+    </div>
+}
+
+@if (ViewModel.SuccessMessage is not null)
+{
+    <div class="alert alert-success mt-4">
+        @ViewModel.SuccessMessage
+    </div>
+}
+
+@if (ViewModel.SelectedUser is not null)
+{
+    <div class="card border-0 shadow-sm mt-4">
+        <div class="card-body p-4">
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4>
+                    Szczegóły użytkownika #@ViewModel.SelectedUser.Id
+                </h4>
+
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        disabled="@ViewModel.IsSaving"
+                        @onclick="ViewModel.CloseDetails">
+                    Zamknij
+                </button>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <strong>Imię i nazwisko</strong>
+                    <p>
+                        @ViewModel.SelectedUser.Name
+                        @ViewModel.SelectedUser.Surname
+                    </p>
+                </div>
+
+                <div class="col-md-6">
+                    <strong>E-mail</strong>
+                    <p>@ViewModel.SelectedUser.Email</p>
+                </div>
+
+                <div class="col-md-6">
+                    <strong>Saldo</strong>
+                    <p>@ViewModel.SelectedUser.Balance.ToString("N2") zł</p>
+                </div>
+            </div>
+
+            <h5 class="mb-3">Uprawnienia i status konta</h5>
+            
+            <hr class="my-4" />
+
+            <h5 class="mb-3">Edycja danych użytkownika</h5>
+
+            <div class="row g-3 mb-3">
+
+                <div class="col-md-6">
+                    <label class="form-label">Imię</label>
+
+                    <input type="text"
+                        class="form-control"
+                        maxlength="100"
+                        @bind="ViewModel.EditedName"
+                        disabled="@ViewModel.IsSaving" />
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Nazwisko</label>
+
+                    <input type="text"
+                        class="form-control"
+                        maxlength="100"
+                        @bind="ViewModel.EditedSurname"
+                        disabled="@ViewModel.IsSaving" />
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Adres e-mail</label>
+
+                    <input type="email"
+                        class="form-control"
+                        maxlength="254"
+                        @bind="ViewModel.EditedEmail"
+                        disabled="@ViewModel.IsSaving" />
+                </div>
+
+            </div>
+
+            <button type="button"
+                    class="btn btn-primary"
+                    disabled="@ViewModel.IsSaving"
+                    @onclick="ViewModel.SaveProfileAsync">
+                @(ViewModel.IsSaving
+                    ? "Zapisywanie..."
+                    : "Zapisz dane użytkownika")
+            </button>
+
+            <hr class="my-4" />
+
+            <div class="mb-3">
+                <label class="form-label">Rola użytkownika</label>
+
+                <select class="form-select"
+                        @bind="ViewModel.SelectedRole"
+                        disabled="@ViewModel.IsSaving">
+
+                    <option value="Passenger">Pasażer</option>
+                    <option value="Driver">Kierowca</option>
+                    <option value="Admin">Administrator</option>
+
+                </select>
+            </div>
+
+            <div class="form-check mb-4">
+                <input type="checkbox"
+                       class="form-check-input"
+                       id="userActive"
+                       @bind="ViewModel.SelectedIsActive"
+                       disabled="@ViewModel.IsSaving" />
+
+                <label class="form-check-label" for="userActive">
+                    Konto aktywne
+                </label>
+            </div>
+
+            <button type="button"
+                    class="btn btn-primary"
+                    disabled="@ViewModel.IsSaving"
+                    @onclick="ViewModel.SaveUserAsync">
+                @(ViewModel.IsSaving
+                    ? "Zapisywanie..."
+                    : "Zapisz zmiany")
+            </button>
+
+            <hr class="my-4" />
+
+            <h5 class="mb-3">Korekta salda użytkownika</h5>
+
+            <div class="alert alert-light border mb-3">
+                Aktualne saldo:
+                <strong>
+                    @ViewModel.SelectedUser.Balance.ToString("N2") zł
+                </strong>
+            </div>
+
+            <div class="row g-3 mb-3">
+
+                <div class="col-md-4">
+                    <label class="form-label">
+                        Kwota korekty (PLN)
+                    </label>
+
+                    <InputNumber TValue="decimal"
+                                class="form-control"
+                                step="0.01"
+                                @bind-Value="ViewModel.AdjustmentAmount"
+                                disabled="@ViewModel.IsAdjustingBalance" />
+
+                    <small class="text-muted">
+                        Dodatnia kwota zwiększa saldo,
+                        ujemna zmniejsza.
+                    </small>
+                </div>
+
+                <div class="col-md-8">
+                    <label class="form-label">
+                        Powód korekty
+                    </label>
+
+                    <InputTextArea class="form-control"
+                                rows="3"
+                                @bind-Value="ViewModel.AdjustmentReason"
+                                disabled="@ViewModel.IsAdjustingBalance" />
+                </div>
+
+            </div>
+
+            @if (ViewModel.LastBalanceAdjustment is not null)
+            {
+                <div class="alert alert-info">
+                    Ostatnia korekta:
+                    <strong>
+                        @ViewModel.LastBalanceAdjustment.Amount.ToString("+0.00;-0.00") zł
+                    </strong>
+
+                    <div class="small">
+                        Saldo przed:
+                        @ViewModel.LastBalanceAdjustment.BalanceBefore.ToString("N2") zł
+                    </div>
+
+                    <div class="small">
+                        Saldo po:
+                        @ViewModel.LastBalanceAdjustment.BalanceAfter.ToString("N2") zł
+                    </div>
+                </div>
+            }
+
+            <button type="button"
+                    class="btn btn-warning"
+                    disabled="@(ViewModel.IsAdjustingBalance || ViewModel.IsSaving)"
+                    @onclick="ViewModel.AdjustBalanceAsync">
+                @(ViewModel.IsAdjustingBalance
+                    ? "Przetwarzanie..."
+                    : "Wykonaj korektę salda")
+            </button>
+
+            
+
+        </div>
+    </div>
+}
+
+
+@code {
+    private bool IsFilterPanelOpen = true;
+
+    private readonly IReadOnlyList<TableColumn<UserDto>> UserColumns =
+    [
+        new()
+        {
+            Title = "ID",
+            Value = u => u.Id.ToString()
+        },
+        new()
+        {
+            Title = "Imię",
+            Value = u => u.Name
+        },
+        new()
+        {
+            Title = "Nazwisko",
+            Value = u => u.Surname
+        },
+        new()
+        {
+            Title = "E-mail",
+            Value = u => u.Email
+        },
+        new()
+        {
+            Title = "Saldo",
+            Value = u => $"{u.Balance:N2} zł"
+        },
+        new()
+        {
+            Title = "Status",
+            Value = u => u.IsActive ? "Aktywny" : "Nieaktywny",
+            Template = u => builder =>
+            {
+                builder.OpenElement(0, "span");
+                builder.AddAttribute(
+                    1,
+                    "class",
+                    u.IsActive
+                        ? "badge bg-success"
+                        : "badge bg-secondary");
+
+                builder.AddContent(
+                    2,
+                    u.IsActive ? "Aktywny" : "Nieaktywny");
+
+                builder.CloseElement();
+            }
+        }
+    ];
+
+    private readonly List<FilterOption> UserStatusOptions =
+    [
+        new("all", "Wszystkie"),
+        new("active", "Aktywne"),
+        new("inactive", "Nieaktywne")
+    ];
+
+    private readonly List<FilterOption> UserSortOptions =
+    [
+        new("asc", "Nazwisko A-Z"),
+        new("desc", "Nazwisko Z-A")
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadAsync();
+    }
+}

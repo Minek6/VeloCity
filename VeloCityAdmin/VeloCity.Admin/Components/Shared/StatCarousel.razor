@@ -1,0 +1,150 @@
+
+@using VeloCity.Admin.Models.Dashboard
+
+<div class="stat-carousel">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h5 class="fw-bold mb-0">Przegląd systemu</h5>
+
+        <span class="text-muted small">
+            @(Items.Count == 0 ? 0 : CurrentIndex + 1) / @Items.Count
+        </span>
+    </div>
+
+    @if (Items.Count > 0)
+    {
+        <div class="carousel-stage">
+
+            @if (Items.Count > 1)
+            {
+                <button type="button"
+                        class="carousel-side carousel-left"
+                        aria-label="Poprzednia statystyka"
+                        @onclick="Previous">
+                    <span class="side-title">
+                        @GetItem(-1).Title
+                    </span>
+
+                    <span class="side-value">
+                        @GetItem(-1).Value
+                    </span>
+                </button>
+            }
+
+            <div class="carousel-center">
+                <div class="center-title">
+                    @GetItem(0).Title
+                </div>
+
+                <div class="center-value">
+                    @GetItem(0).Value
+                </div>
+
+                <p class="center-description">
+                    @GetItem(0).Description
+                </p>
+
+                <a class="btn btn-primary"
+                   href="@GetItem(0).Url">
+                    @GetItem(0).LinkText
+                </a>
+            </div>
+
+            @if (Items.Count > 1)
+            {
+                <button type="button"
+                        class="carousel-side carousel-right"
+                        aria-label="Następna statystyka"
+                        @onclick="Next">
+                    <span class="side-title">
+                        @GetItem(1).Title
+                    </span>
+
+                    <span class="side-value">
+                        @GetItem(1).Value
+                    </span>
+                </button>
+            }
+
+        </div>
+
+        <div class="d-flex justify-content-center
+                    align-items-center gap-3 mt-4">
+
+            <button type="button"
+                    class="btn btn-outline-secondary btn-sm"
+                    aria-label="Poprzednia"
+                    disabled="@(Items.Count <= 1)"
+                    @onclick="Previous">
+                <span aria-hidden="true">‹</span>
+            </button>
+
+            <div class="d-flex align-items-center gap-2">
+                @for (var i = 0; i < Items.Count; i++)
+                {
+                    var index = i;
+
+                    <button type="button"
+                            class="carousel-dot @(CurrentIndex == index ? "active" : "")"
+                            aria-label="@($"Statystyka {index + 1}")"
+                            aria-current="@(CurrentIndex == index ? "true" : null)"
+                            @onclick="() => Select(index)">
+                    </button>
+                }
+            </div>
+
+            <button type="button"
+                    class="btn btn-outline-secondary btn-sm"
+                    aria-label="Następna"
+                    disabled="@(Items.Count <= 1)"
+                    @onclick="Next">
+                <span aria-hidden="true">›</span>
+            </button>
+
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public IReadOnlyList<StatCarouselItem> Items { get; set; } = [];
+
+    private int CurrentIndex { get; set; }
+
+    private StatCarouselItem GetItem(int offset)
+    {
+        var index = (CurrentIndex + offset + Items.Count)
+                    % Items.Count;
+
+        return Items[index];
+    }
+
+    private void Next()
+    {
+        if (Items.Count <= 1)
+            return;
+
+        CurrentIndex = (CurrentIndex + 1) % Items.Count;
+    }
+
+    private void Previous()
+    {
+        if (Items.Count <= 1)
+            return;
+
+        CurrentIndex =
+            (CurrentIndex - 1 + Items.Count) % Items.Count;
+    }
+
+    private void Select(int index)
+    {
+        if (index >= 0 && index < Items.Count)
+            CurrentIndex = index;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Items.Count == 0 || CurrentIndex >= Items.Count)
+            CurrentIndex = 0;
+    }
+}

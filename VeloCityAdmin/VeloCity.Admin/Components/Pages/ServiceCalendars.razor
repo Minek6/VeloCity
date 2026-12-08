@@ -1,0 +1,340 @@
+@page "/service-calendars"
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using VeloCity.Admin.ViewModels
+
+@attribute [Authorize(Policy = "AdminOnly")]
+
+@inject ServiceCalendarsViewModel ViewModel
+
+<PageTitle>Kalendarze kursowania</PageTitle>
+
+<div class="d-flex justify-content-between
+            align-items-center mb-4">
+
+    <h2>Kalendarze kursowania</h2>
+
+    <button type="button"
+            class="btn btn-primary"
+            disabled="@(!ViewModel.CanCreate)"
+            @onclick="ViewModel.OpenCreateForm">
+
+        + Dodaj kalendarz
+
+    </button>
+
+</div>
+
+@if (ViewModel.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ErrorMessage
+    </div>
+}
+
+@if (ViewModel.SuccessMessage is not null)
+{
+    <div class="alert alert-success">
+        @ViewModel.SuccessMessage
+    </div>
+}
+
+@if (ViewModel.IsFormVisible)
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+
+            <h4 class="mb-4">
+                @(ViewModel.IsEditing
+                    ? "Edytuj kalendarz"
+                    : "Dodaj kalendarz")
+            </h4>
+
+            <EditForm Model="ViewModel.Form"
+                      @key="ViewModel.Form"
+                      OnValidSubmit="ViewModel.SaveAsync">
+
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <fieldset disabled="@ViewModel.IsSaving">
+
+                    <div class="mb-3">
+                        <label class="form-label">
+                            Nazwa kalendarza
+                        </label>
+
+                        <InputText class="form-control"
+                                   maxlength="100"
+                                   @bind-Value="ViewModel.Form.Name" />
+                    </div>
+
+                    <div class="row g-3 mb-4">
+
+                        <div class="col-md-6">
+                            <label class="form-label">
+                                Obowiązuje od
+                            </label>
+
+                            <InputDate class="form-control"
+                                       @bind-Value="ViewModel.Form.ValidFrom" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">
+                                Obowiązuje do
+                            </label>
+
+                            <InputDate class="form-control"
+                                       @bind-Value="ViewModel.Form.ValidTo" />
+                        </div>
+
+                    </div>
+
+                    <h5 class="mb-3">Dni kursowania</h5>
+
+                    <div class="d-flex flex-wrap gap-3">
+
+                        <label class="form-check-label">
+                            <InputCheckbox class="form-check-input"
+                                @bind-Value="ViewModel.Form.Monday" />
+                            Poniedziałek
+                        </label>
+
+                        <label class="form-check-label">
+                            <InputCheckbox class="form-check-input"
+                                @bind-Value="ViewModel.Form.Tuesday" />
+                            Wtorek
+                        </label>
+
+                        <label class="form-check-label">
+                            <InputCheckbox class="form-check-input"
+                                @bind-Value="ViewModel.Form.Wednesday" />
+                            Środa
+                        </label>
+
+                        <label class="form-check-label">
+                            <InputCheckbox class="form-check-input"
+                                @bind-Value="ViewModel.Form.Thursday" />
+                            Czwartek
+                        </label>
+
+                        <label class="form-check-label">
+                            <InputCheckbox class="form-check-input"
+                                @bind-Value="ViewModel.Form.Friday" />
+                            Piątek
+                        </label>
+
+                        <label class="form-check-label">
+                            <InputCheckbox class="form-check-input"
+                                @bind-Value="ViewModel.Form.Saturday" />
+                            Sobota
+                        </label>
+
+                        <label class="form-check-label">
+                            <InputCheckbox class="form-check-input"
+                                @bind-Value="ViewModel.Form.Sunday" />
+                            Niedziela
+                        </label>
+
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+
+                        <button type="submit"
+                                class="btn btn-primary"
+                                disabled="@ViewModel.IsSaving">
+
+                            @(ViewModel.IsSaving
+                                ? "Zapisywanie..."
+                                : ViewModel.IsEditing
+                                    ? "Zapisz zmiany"
+                                    : "Dodaj kalendarz")
+
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-secondary"
+                                @onclick="ViewModel.CloseForm">
+
+                            Anuluj
+
+                        </button>
+
+                    </div>
+
+                </fieldset>
+
+            </EditForm>
+
+        </div>
+    </div>
+}
+
+@if (ViewModel.PendingDeleteCalendar is { } calendarToDelete)
+{
+    <div class="card border-danger mb-4">
+        <div class="card-body p-4">
+
+            <h4 class="text-danger">
+                Potwierdzenie usunięcia kalendarza
+            </h4>
+
+            <p>
+                Czy na pewno chcesz usunąć kalendarz
+                <strong>@calendarToDelete.Name</strong>
+                (ID: @calendarToDelete.Id)?
+            </p>
+
+            <p>
+                Wszystkie wyjątki przypisane do kalendarza
+                również zostaną usunięte.
+            </p>
+
+            <p class="text-muted">
+                Kalendarza przypisanego do kursów
+                nie można usunąć.
+            </p>
+
+            <div class="d-flex gap-2">
+
+                <button type="button"
+                        class="btn btn-danger"
+                        disabled="@(!ViewModel.CanDelete)"
+                        @onclick="ViewModel.ConfirmDeleteCalendarAsync">
+
+                    @(ViewModel.IsDeleting
+                        ? "Usuwanie..."
+                        : "Potwierdź usunięcie")
+
+                </button>
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        disabled="@ViewModel.IsDeleting"
+                        @onclick="ViewModel.CancelDeleteCalendar">
+
+                    Anuluj
+
+                </button>
+
+            </div>
+
+        </div>
+    </div>
+}
+
+@if (ViewModel.IsLoading)
+{
+    <p>Ładowanie kalendarzy...</p>
+}
+else if (ViewModel.Calendars.Count == 0)
+{
+    <div class="alert alert-info">
+        Brak kalendarzy kursowania.
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+
+        <table class="table table-striped
+                      table-hover align-middle">
+
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nazwa</th>
+                    <th>Od</th>
+                    <th>Do</th>
+                    <th>Pn</th>
+                    <th>Wt</th>
+                    <th>Śr</th>
+                    <th>Cz</th>
+                    <th>Pt</th>
+                    <th>So</th>
+                    <th>Nd</th>
+                    <th>Akcje</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                @foreach (var calendar in ViewModel.Calendars)
+                {
+                    <tr>
+                        <td>@calendar.Id</td>
+                        <td>@calendar.Name</td>
+
+                        <td>
+                            @calendar.ValidFrom.ToString("dd.MM.yyyy")
+                        </td>
+
+                        <td>
+                            @calendar.ValidTo.ToString("dd.MM.yyyy")
+                        </td>
+
+                        <td>@FormatDay(calendar.Monday)</td>
+                        <td>@FormatDay(calendar.Tuesday)</td>
+                        <td>@FormatDay(calendar.Wednesday)</td>
+                        <td>@FormatDay(calendar.Thursday)</td>
+                        <td>@FormatDay(calendar.Friday)</td>
+                        <td>@FormatDay(calendar.Saturday)</td>
+                        <td>@FormatDay(calendar.Sunday)</td>
+
+                        <td>
+                            <div class="d-flex gap-2">
+
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-primary"
+                                        disabled="@(!ViewModel.CanEdit)"
+                                        @onclick="() => ViewModel.OpenEditForm(calendar.Id)">
+
+                                    Edytuj
+
+                                </button>
+
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        disabled="@(!ViewModel.CanDelete ||
+                                            ViewModel.PendingDeleteCalendarId.HasValue)"
+                                        @onclick="() => ViewModel.RequestDeleteCalendar(calendar.Id)">
+
+                                    Usuń
+
+                                </button>
+
+                                @if (ViewModel.CanEdit)
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary"
+                                    href="@($"/service-calendars/{calendar.Id}/exceptions")">
+
+                                        Wyjątki
+
+                                    </a>
+                                }
+
+                            </div>
+                        </td>
+                    </tr>
+                }
+
+            </tbody>
+
+        </table>
+
+    </div>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadAsync();
+    }
+
+    private static string FormatDay(bool active)
+    {
+        return active ? "✓" : "-";
+    }
+}

@@ -1,0 +1,39 @@
+.filter-panel {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+}
+
+.filter-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.filter-header h5 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.filter-panel .form-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.filter-panel .form-control,
+.filter-panel .form-select {
+    border-radius: 8px;
+}
+
+.filter-panel .form-control:focus,
+.filter-panel .form-select:focus {
+    border-color: #346699;
+    box-shadow: 0 0 0 0.15rem rgba(52, 102, 153, 0.15);
+}

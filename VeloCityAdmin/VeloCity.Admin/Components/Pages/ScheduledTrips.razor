@@ -1,0 +1,711 @@
+@page "/scheduled-trips"
+
+@using Microsoft.AspNetCore.Authorization
+@using VeloCity.Admin.ViewModels
+@using VeloCity.Admin.Models.Dto
+@using VeloCity.Admin.Models.Forms
+
+@attribute [Authorize(Policy = "AdminOnly")]
+
+@inject ScheduledTripsViewModel ViewModel
+
+<PageTitle>Rozkłady jazdy - VeloCity Admin</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold">Rozkłady jazdy</h2>
+
+        <p class="text-muted">
+            Zarządzanie planowanymi kursami i czasami przejazdów
+        </p>
+    </div>
+
+    <button type="button"
+            class="btn btn-primary"
+            disabled="@(!ViewModel.CanCreateTrip)"
+            @onclick="ViewModel.OpenCreateForm">
+
+        + Dodaj kurs
+
+    </button>
+</div>
+
+@if (ViewModel.SuccessMessage is not null)
+{
+    <div class="alert alert-success">
+        @ViewModel.SuccessMessage
+    </div>
+}
+
+@if (ViewModel.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ErrorMessage
+    </div>
+}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+
+        <div class="row g-3">
+
+            <div class="col-md-4">
+
+                <label class="form-label">
+                    Linia
+                </label>
+
+                <select class="form-select"
+                        @bind:get="ViewModel.SelectedLineId"
+                        @bind:set="ViewModel.SelectLineAsync"
+                        disabled="@(ViewModel.IsBusy ||
+                                    ViewModel.IsFormVisible)">
+
+                    <option value="0">
+                        Wybierz linię
+                    </option>
+
+                    @foreach (var line in ViewModel.Lines)
+                    {
+                        <option value="@line.Id">
+                            @line.Name
+                            @(!line.IsActive
+                                ? " (nieaktywna)"
+                                : "")
+                        </option>
+                    }
+
+                </select>
+
+            </div>
+
+            <div class="col-md-8">
+
+                <label class="form-label">
+                    Wariant trasy
+                </label>
+
+                <select class="form-select"
+                        @bind:get="ViewModel.SelectedRouteId"
+                        @bind:set="ViewModel.SelectRouteAsync"
+                        disabled="@(ViewModel.IsBusy ||
+                                    ViewModel.IsFormVisible ||
+                                    ViewModel.SelectedLineId == 0)">
+
+                    <option value="0">
+                        Wybierz wariant
+                    </option>
+
+                    @foreach (var route in ViewModel.Routes)
+                    {
+                        <option value="@route.Id">
+                            @route.Name
+                            @(!route.IsActive
+                                ? " (nieaktywny)"
+                                : "")
+                        </option>
+                    }
+
+                </select>
+
+            </div>
+
+        </div>
+
+        @if (ViewModel.IsLoadingRoutes)
+        {
+            <div class="text-muted mt-3">
+                Pobieranie wariantów...
+            </div>
+        }
+
+        @if (ViewModel.IsLoadingStops)
+        {
+            <div class="text-muted mt-3">
+                Pobieranie przystanków...
+            </div>
+        }
+
+        @if (ViewModel.SelectedRoute is not null)
+        {
+            <div class="d-flex justify-content-between
+                        align-items-center mt-3">
+
+                <div class="text-muted">
+
+                    Liczba przystanków:
+                    @ViewModel.SelectedRoute.Stops.Count
+
+                    @if (ViewModel.SelectedRoute.IsActive)
+                    {
+                        <span class="badge bg-success ms-2">
+                            Aktywny
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary ms-2">
+                            Nieaktywny
+                        </span>
+                    }
+
+                </div>
+
+                @if (!ViewModel.IsFormVisible && !ViewModel.IsBusy)
+                {
+                    <a class="btn btn-outline-primary btn-sm"
+                    href="@($"/routes/{ViewModel.SelectedLineId}?routeId={ViewModel.SelectedRouteId}")">
+
+                        Zarządzaj trasą
+
+                    </a>
+                }
+
+            </div>
+        }
+
+    </div>
+</div>
+
+@if (ViewModel.IsLoading)
+{
+    <div class="alert alert-info">
+        Ładowanie danych...
+    </div>
+}
+else if (ViewModel.IsFormVisible)
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+
+            <h4 class="mb-4">
+                @(ViewModel.IsEditingTrip
+                    ? $"Edytuj kurs #{ViewModel.EditingTripId}"
+                    : "Dodaj nowy kurs")
+            </h4>
+
+            <EditForm Model="ViewModel.Form"
+                      @key="ViewModel.Form"
+                      OnValidSubmit="ViewModel.SaveAsync">
+
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <fieldset disabled="@ViewModel.IsBusy">
+
+                    <div class="row g-3 mb-4">
+
+                        <div class="col-md-4">
+
+                            <label class="form-label">
+                                Kalendarz obowiązywania
+                            </label>
+
+                            <InputSelect class="form-select"
+                                         disabled="@ViewModel.IsSaving"
+                                         @bind-Value="ViewModel.Form.ServiceCalendarId">
+
+                                <option value="0">
+                                    Wybierz kalendarz
+                                </option>
+
+                                @foreach (var calendar in ViewModel.Calendars)
+                                {
+                                    <option value="@calendar.Id">
+                                        @calendar.Name
+                                        (@calendar.ValidFrom.ToString("dd.MM.yyyy")
+                                        -
+                                        @calendar.ValidTo.ToString("dd.MM.yyyy"))
+                                    </option>
+                                }
+
+                            </InputSelect>
+
+                            <ValidationMessage
+                                For="() => ViewModel.Form.ServiceCalendarId" />
+
+                        </div>
+
+                    </div>
+
+                    @if (ViewModel.IsLoadingRoutes)
+                    {
+                        <div class="alert alert-info">
+                            Pobieranie wariantów trasy...
+                        </div>
+                    }
+
+                    @if (ViewModel.IsLoadingStops)
+                    {
+                        <div class="alert alert-info">
+                            Pobieranie przystanków...
+                        </div>
+                    }
+
+                    @if (ViewModel.Form.LineId > 0 &&
+                         !ViewModel.IsLoadingRoutes &&
+                         ViewModel.Routes.Count == 0)
+                    {
+                        <div class="alert alert-warning">
+                            Wybrana linia nie posiada aktywnych wariantów.
+                        </div>
+                    }
+
+                    @if (ViewModel.Form.StopTimes.Count > 0)
+                    {
+                        <hr />
+
+                        <div class="mb-3">
+                            <h5>Czasy przejazdu</h5>
+
+                            <p class="text-muted mb-1">
+                                Uzupełnij godziny przyjazdu i odjazdu
+                                dla wszystkich przystanków.
+                            </p>
+
+                            <small class="text-muted">
+                                Format HH:mm, np. 08:30.
+                                Dla kursów po północy użyj np. 25:10.
+                            </small>
+                        </div>
+
+                        <div class="table-responsive">
+
+                            <table class="table table-hover align-middle">
+
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Sequence</th>
+                                        <th>Przystanek</th>
+                                        <th>Przyjazd</th>
+                                        <th>Odjazd</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    @foreach (var stop in ViewModel.Form.StopTimes)
+                                    {
+                                        <tr @key="stop.RouteStopId">
+
+                                            <td>
+                                                @stop.Sequence
+                                            </td>
+
+                                            <td>
+                                                @stop.StopName
+                                            </td>
+
+                                            <td style="min-width: 130px;">
+
+                                                <InputText
+                                                    class="form-control"
+                                                    placeholder="HH:mm"
+                                                    maxlength="5"
+                                                    @bind-Value="stop.ArrivalTime" />
+
+                                            </td>
+
+                                            <td style="min-width: 130px;">
+
+                                                <InputText
+                                                    class="form-control"
+                                                    placeholder="HH:mm"
+                                                    maxlength="5"
+                                                    @bind-Value="stop.DepartureTime" />
+
+                                            </td>
+
+                                        </tr>
+                                    }
+
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                        <p class="text-muted">
+                            Liczba przystanków:
+                            @ViewModel.Form.StopTimes.Count
+                        </p>
+                    }
+
+                    <div class="d-flex gap-2 mt-4">
+
+                        <button type="submit"
+                                class="btn btn-primary"
+                                disabled="@(!ViewModel.CanSave)">
+
+                            @(ViewModel.IsSaving
+                                ? "Zapisywanie..."
+                                : ViewModel.IsEditingTrip
+                                    ? "Zapisz zmiany"
+                                    : "Zapisz kurs")
+
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-secondary"
+                                @onclick="ViewModel.CloseForm">
+
+                            Anuluj
+
+                        </button>
+
+                    </div>
+
+                </fieldset>
+
+            </EditForm>
+
+        </div>
+    </div>
+}
+else if (ViewModel.SelectedRoute is not null)
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+
+            <h5 class="mb-3">
+                Kursy wybranego wariantu
+            </h5>
+
+            @if (ViewModel.SelectedRouteTrips.Count == 0)
+            {
+                <div class="alert alert-info">
+                    Wybrany wariant nie posiada kursów.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Kalendarz</th>
+                                <th>Odjazd</th>
+                                <th>Przyjazd</th>
+                                <th>Przystanki</th>
+                                <th>Status czasów</th>
+                                <th>Akcje</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            @foreach (var trip in ViewModel.SelectedRouteTrips)
+                            {
+                                <tr @key="trip.Id"
+                                    class="@(ViewModel.SelectedTrip?.Id == trip.Id
+                                        ? "table-primary"
+                                        : "")">
+
+                                    <td>@trip.Id</td>
+
+                                    <td>@trip.CalendarName</td>
+
+                                    <td>
+                                        @FormatTime(trip.DepartureTime)
+                                    </td>
+
+                                    <td>
+                                        @FormatTime(trip.ArrivalTime)
+                                    </td>
+
+                                    <td>
+                                        @trip.StopTimesCount / @trip.StopsCount
+                                    </td>
+
+                                    <td>
+
+                                        @if (trip.StopTimesCount == 0)
+                                        {
+                                            <span class="badge bg-secondary">
+                                                Brak czasów
+                                            </span>
+                                        }
+                                        else if (trip.StopsCount >= 2 &&
+                                                 trip.StopTimesCount ==
+                                                 trip.StopsCount)
+                                        {
+                                            <span class="badge bg-success">
+                                                Kompletne
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning text-dark">
+                                                Niekompletne
+                                            </span>
+                                        }
+
+                                    </td>
+                                    <td>
+                                        <div class="d-flex gap-2">
+
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary"
+                                                    disabled="@ViewModel.IsBusy"
+                                                    @onclick="() => ViewModel.SelectTripAsync(trip.Id)">
+
+                                                Szczegóły
+
+                                            </button>
+
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger"
+                                                    disabled="@(!ViewModel.CanDeleteTrip ||
+                                                        ViewModel.PendingDeleteTripId.HasValue)"
+                                                    @onclick="() => ViewModel.RequestDeleteTrip(trip.Id)">
+
+                                                Usuń
+
+                                            </button>
+
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+            }
+
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-info">
+        Wybierz linię oraz wariant, aby wyświetlić kursy.
+    </div>
+}
+
+@if (ViewModel.PendingDeleteTripId is int tripId)
+{
+    <div class="alert alert-danger mt-3">
+
+        <h5>Potwierdzenie usunięcia</h5>
+
+        <p>
+            Czy na pewno chcesz usunąć kurs #@tripId?
+        </p>
+
+        <p class="mb-3">
+            Wszystkie czasy przejazdu tego kursu
+            zostaną trwale usunięte.
+
+            Przystanki wariantu trasy
+            pozostaną bez zmian.
+        </p>
+
+        <div class="d-flex gap-2">
+
+            <button type="button"
+                    class="btn btn-danger"
+                    disabled="@(!ViewModel.CanDeleteTrip)"
+                    @onclick="ViewModel.ConfirmDeleteTripAsync">
+
+                @(ViewModel.IsDeleting
+                    ? "Usuwanie..."
+                    : "Potwierdź usunięcie")
+
+            </button>
+
+            <button type="button"
+                    class="btn btn-outline-secondary"
+                    disabled="@ViewModel.IsDeleting"
+                    @onclick="ViewModel.CancelDeleteTrip">
+
+                Anuluj
+
+            </button>
+
+        </div>
+
+    </div>
+}
+
+@if (ViewModel.IsLoadingTripDetails)
+{
+    <div class="alert alert-info mt-4">
+        Pobieranie szczegółów kursu...
+    </div>
+}
+
+@if (!ViewModel.IsFormVisible &&
+     ViewModel.SelectedTrip is { } selectedTrip &&
+     ViewModel.SelectedRoute is { } selectedRoute)
+{
+    <div class="card border-0 shadow-sm mt-4">
+        <div class="card-body p-4">
+
+            <div class="d-flex justify-content-between
+                        align-items-center mb-3">
+
+                <div>
+                    <h5>
+                        Szczegóły kursu #@selectedTrip.Id
+                    </h5>
+
+                    <p class="text-muted mb-0">
+                        Linia @selectedTrip.LineName
+                        – @selectedTrip.RouteName
+                    </p>
+                </div>
+
+                <div class="d-flex gap-2">
+
+                    <button type="button"
+                            class="btn btn-primary"
+                            disabled="@(!ViewModel.CanEditTrip)"
+                            @onclick="ViewModel.OpenEditForm">
+
+                        Edytuj czasy
+
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            disabled="@ViewModel.IsBusy"
+                            @onclick="ViewModel.CloseTripDetails">
+
+                        Zamknij
+
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div class="mb-3">
+
+                <strong>Kalendarz:</strong>
+                @selectedTrip.CalendarName
+
+                <div class="text-muted">
+
+                    @selectedTrip.ValidFrom.ToString("dd.MM.yyyy")
+                    -
+                    @selectedTrip.ValidTo.ToString("dd.MM.yyyy")
+
+                </div>
+
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>Sequence</th>
+                            <th>Przystanek</th>
+                            <th>Przyjazd</th>
+                            <th>Odjazd</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var stop in selectedRoute.Stops
+                            .OrderBy(s => s.Sequence))
+                        {
+                            var stopTime = selectedTrip.Stops
+                                .FirstOrDefault(s =>
+                                    s.StopId == stop.StopId &&
+                                    s.Sequence == stop.Sequence);
+
+                            <tr @key="stop.Id">
+
+                                <td>@stop.Sequence</td>
+
+                                <td>@stop.StopName</td>
+
+                                <td>
+                                    @FormatTime(stopTime?.ArrivalTime)
+                                </td>
+
+                                <td>
+                                    @FormatTime(stopTime?.DepartureTime)
+                                </td>
+
+                                <td>
+
+                                    @if (stopTime is not null)
+                                    {
+                                        <span class="badge bg-success">
+                                            Uzupełnione
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark">
+                                            Brak czasów
+                                        </span>
+                                    }
+
+                                </td>
+
+                            </tr>
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <div class="text-muted">
+                Liczba przystanków:
+                @selectedRoute.Stops.Count
+            </div>
+
+        </div>
+    </div>
+}
+
+@code {
+
+    [SupplyParameterFromQuery(Name = "lineId")]
+    public int? LineId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "routeId")]
+    public int? RouteId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await ViewModel.LoadAsync();
+
+        if (LineId.HasValue && LineId.Value > 0)
+        {
+            await ViewModel.SelectLineAsync(LineId.Value);
+
+            if (ViewModel.SelectedLineId == LineId.Value &&
+                RouteId.HasValue &&
+                RouteId.Value > 0)
+            {
+                await ViewModel.SelectRouteAsync(RouteId.Value);
+            }
+        }
+    }
+
+    private static string FormatTime(TimeSpan? time)
+    {
+        if (!time.HasValue)
+            return "-";
+
+        var hours = (int)time.Value.TotalHours;
+        var minutes = time.Value.Minutes;
+
+        return $"{hours:00}:{minutes:00}";
+    }
+}

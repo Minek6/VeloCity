@@ -1,0 +1,341 @@
+@using VeloCity.Admin.Models.Dto
+@using VeloCity.Admin.Services
+
+@inject RoutesApiService RoutesApi
+
+<div class="card mt-4">
+
+    <div class="card-header">
+        <strong>Geometria wariantu trasy</strong>
+    </div>
+
+    <div class="card-body">
+
+        @if (ErrorMessage is not null)
+        {
+            <div class="alert alert-danger">
+                @ErrorMessage
+            </div>
+        }
+
+        @if (SuccessMessage is not null)
+        {
+            <div class="alert alert-success">
+                @SuccessMessage
+            </div>
+        }
+
+        @if (IsBusy)
+        {
+            <div class="mb-3">
+                <span class="spinner-border spinner-border-sm">
+                </span>
+                Przetwarzanie geometrii...
+            </div>
+        }
+
+        @if (Status is not null)
+        {
+            <div class="row mb-3">
+
+                <div class="col-md-3">
+
+                    <small class="text-muted">
+                        Status
+                    </small>
+
+                    <div>
+                        <span class="badge @StatusClass">
+                            @StatusText
+                        </span>
+                    </div>
+
+                </div>
+
+                <div class="col-md-3">
+
+                    <small class="text-muted">
+                        Przystanki
+                    </small>
+
+                    <div class="fw-bold">
+                        @Status.Waypoints.Count
+                    </div>
+
+                </div>
+
+                <div class="col-md-3">
+
+                    <small class="text-muted">
+                        Odcinki
+                    </small>
+
+                    <div class="fw-bold">
+                        @(Status.Geometry?.Segments.Count ?? 0)
+                    </div>
+
+                </div>
+
+                <div class="col-md-3">
+
+                    <small class="text-muted">
+                        Długość trasy
+                    </small>
+
+                    <div class="fw-bold">
+
+                        @if (Status.Geometry is not null)
+                        {
+                            @($"{Status.Geometry.DistanceMeters / 1000:F2} km")
+                        }
+                        else
+                        {
+                            <span>—</span>
+                        }
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            @if (Status.GeneratedAt.HasValue)
+            {
+                <p class="text-muted small">
+
+                    Ostatnie generowanie:
+                    @Status.GeneratedAt.Value.ToString("dd.MM.yyyy HH:mm")
+                    UTC
+
+                </p>
+            }
+
+            @if (!Status.CanGenerate)
+            {
+                <div class="alert alert-warning">
+
+                    Wariant musi zawierać przynajmniej
+                    dwa przystanki z poprawnymi
+                    współrzędnymi.
+
+                </div>
+            }
+
+            @if (Status.Status == "Outdated")
+            {
+                <div class="alert alert-warning">
+
+                    Geometria jest nieaktualna.
+                    Wygeneruj ją ponownie.
+
+                </div>
+            }
+
+        }
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <button type="button"
+                    class="btn btn-primary"
+                    disabled="@(!CanGenerate)"
+                    @onclick="GenerateAsync">
+
+                @(Status?.Status == "Current"
+                    ? "Wygeneruj ponownie"
+                    : "Wygeneruj geometrię")
+
+            </button>
+
+            <button type="button"
+                    class="btn btn-outline-primary"
+                    disabled="@(!CanGenerate)"
+                    @onclick="PreviewAsync">
+
+                Podgląd bez zapisywania
+
+            </button>
+
+            <button type="button"
+                    class="btn btn-outline-secondary"
+                    disabled="@(IsBusy || Disabled)"
+                    @onclick="RefreshAsync">
+
+                Odśwież
+
+            </button>
+
+        </div>
+
+        @if (Status is not null &&
+             DisplayedGeometry is not null &&
+             !Disabled)
+        {
+            @if (PreviewGeometry is not null)
+            {
+                <div class="alert alert-info mt-3">
+
+                    Podgląd niezapisanej geometrii.
+                    Pasażerowie nie widzą jeszcze
+                    tej wersji trasy.
+
+                </div>
+            }
+
+            <RouteGeometryMap
+                @key="DisplayedGeometry"
+                Geometry="DisplayedGeometry"
+                Waypoints="Status.Waypoints" />
+        }
+
+    </div>
+
+</div>
+
+@code {
+
+    [Parameter, EditorRequired]
+    public int RouteId { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    private RouteGeometryStatusDto? Status;
+
+    private RouteGeometryDto? PreviewGeometry;
+
+    private bool IsBusy;
+
+    private string? ErrorMessage;
+
+    private string? SuccessMessage;
+
+    private RouteGeometryDto? DisplayedGeometry =>
+        PreviewGeometry ?? Status?.Geometry;
+
+    private bool CanGenerate =>
+        !Disabled &&
+        !IsBusy &&
+        Status?.CanGenerate == true;
+
+    private string StatusText =>
+        Status?.Status switch
+        {
+            "Current" => "Aktualna",
+            "Outdated" => "Nieaktualna",
+            "Missing" => "Brak geometrii",
+            _ => "Nieznany"
+        };
+
+    private string StatusClass =>
+        Status?.Status switch
+        {
+            "Current" => "bg-success",
+            "Outdated" => "bg-warning text-dark",
+            "Missing" => "bg-secondary",
+            _ => "bg-secondary"
+        };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (IsBusy)
+            return;
+
+        IsBusy = true;
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+        PreviewGeometry = null;
+
+        try
+        {
+            Status = await RoutesApi
+                .GetGeometryStatusAsync(RouteId);
+        }
+        catch (Exception ex)
+        {
+            Status = null;
+
+            ErrorMessage =
+                $"Nie udało się pobrać geometrii: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task PreviewAsync()
+    {
+        if (!CanGenerate)
+            return;
+
+        IsBusy = true;
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+        PreviewGeometry = null;
+
+        try
+        {
+            PreviewGeometry = await RoutesApi
+                .PreviewGeometryAsync(RouteId);
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage =
+                $"Nie udało się wygenerować podglądu: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task GenerateAsync()
+    {
+        if (!CanGenerate)
+            return;
+
+        IsBusy = true;
+
+        ErrorMessage = null;
+        SuccessMessage = null;
+        PreviewGeometry = null;
+
+        try
+        {
+            await RoutesApi
+                .GenerateGeometryAsync(RouteId);
+
+            Status = await RoutesApi
+                .GetGeometryStatusAsync(RouteId);
+
+            if (Status.Status == "Current")
+            {
+                SuccessMessage =
+                    "Geometria została wygenerowana i zapisana.";
+            }
+            else
+            {
+                ErrorMessage =
+                    "Geometria wymaga ponownego wygenerowania.";
+            }
+        }
+        catch (Exception ex)
+        {
+            Status = null;
+
+            ErrorMessage =
+                $"Nie udało się zakończyć operacji: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+}

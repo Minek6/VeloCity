@@ -1,0 +1,407 @@
+@page "/lines"
+@using Microsoft.AspNetCore.Authorization
+@using VeloCity.Admin.ViewModels
+@using VeloCity.Admin.Models.Forms
+@using Microsoft.AspNetCore.Components.Forms
+@attribute [Authorize(Roles = "Admin")]
+@inject LinesViewModel ViewModel
+
+<PageTitle>Linie autobusowe - VeloCity</PageTitle>
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between
+                align-items-center mb-4">
+
+        <div>
+            <h2 class="fw-bold mb-1">
+                Linie autobusowe
+            </h2>
+
+            <p class="text-muted mb-0">
+                Zarządzanie liniami komunikacji miejskiej
+            </p>
+        </div>
+
+        <button type="button"
+                class="btn btn-primary"
+                @onclick="ViewModel.OpenCreateForm">
+            <i class="bi bi-plus-lg me-2"></i>
+            Dodaj linię
+        </button>
+
+    </div>
+
+    @if (ViewModel.IsEditFormVisible)
+    {
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body p-4">
+
+                <h5 class="fw-bold mb-3">
+                    @(ViewModel.IsEditing
+                        ? "Edytuj linię"
+                        : "Dodaj nową linię")
+                </h5>
+
+                <EditForm @key="ViewModel.Form"
+                        Model="@ViewModel.Form"
+                        OnValidSubmit="ViewModel.SaveAsync"
+                        FormName="line-edit-form">
+
+                    <DataAnnotationsValidator />
+
+                    <div class="mb-3">
+                        <label class="form-label">
+                            Nazwa lub numer linii
+                        </label>
+
+                        <InputText class="form-control"
+                                @bind-Value="ViewModel.Form.Name" />
+
+                        <ValidationMessage
+                            For="@(() => ViewModel.Form.Name)"
+                            class="text-danger small" />
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                disabled="@ViewModel.IsSaving"
+                                @onclick="ViewModel.CloseEditForm">
+                            Anuluj
+                        </button>
+
+                        <button type="submit"
+                                class="btn btn-primary"
+                                disabled="@ViewModel.IsSaving">
+
+                            @if (ViewModel.IsSaving)
+                            {
+                                <span>Zapisywanie...</span>
+                            }
+                            else
+                            {
+                                <span>
+                                    @(ViewModel.IsEditing
+                                        ? "Zapisz zmiany"
+                                        : "Dodaj linię")
+                                </span>
+                            }
+
+                        </button>
+
+                    </div>
+
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+
+            <form @onsubmit="SearchAsync"
+                  @onsubmit:preventDefault>
+
+                <div class="row g-3 align-items-end">
+
+                    <div class="col-md-4">
+                        <label class="form-label">
+                            Wyszukaj linię
+                        </label>
+
+                        <input class="form-control"
+                               placeholder="Wpisz numer lub nazwę..."
+                               @bind="ViewModel.SearchTerm"
+                               @bind:event="oninput" />
+                    </div>
+
+                    <div class="col-md-2">
+                        <label class="form-label">
+                            Sortowanie
+                        </label>
+
+                        <select class="form-select"
+                                @bind="ViewModel.SortDirection"
+                                @bind:after="ViewModel.ChangeSortAsync">
+
+                            <option value="asc">Nazwa rosnąco (A-Z)</option>
+                            <option value="desc">Nazwa malejąco (Z-A)</option>
+
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label">Status linii</label>
+
+                        <select class="form-select"
+                                @bind="ViewModel.StatusFilter"
+                                @bind:after="ViewModel.ChangeStatusFilterAsync">
+
+                            <option value="all">Wszystkie</option>
+                            <option value="active">Aktywne</option>
+                            <option value="inactive">Nieaktywne</option>
+
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <div class="d-flex gap-2">
+
+                            <button type="submit"
+                                    class="btn btn-primary"
+                                    disabled="@ViewModel.IsLoading">
+                                Szukaj
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-outline-secondary"
+                                    disabled="@ViewModel.IsLoading"
+                                    @onclick="ViewModel.ClearFiltersAsync">
+                                Wyczyść
+                            </button>
+
+                        </div>
+                    </div>
+
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
+    @if (ViewModel.SuccessMessage is not null)
+    {
+        <div class="alert alert-success">
+            @ViewModel.SuccessMessage
+        </div>
+    }
+
+    @if (ViewModel.ErrorMessage is not null)
+    {
+        <div class="alert alert-danger">
+            @ViewModel.ErrorMessage
+        </div>
+    }
+
+    @if (ViewModel.IsLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary"></div>
+            <p class="text-muted mt-3">
+                Pobieranie linii...
+            </p>
+        </div>
+    }
+    else if (ViewModel.ErrorMessage is null)
+    {
+        <div class="card border-0 shadow-sm">
+
+            <div class="card-header bg-transparent
+                        d-flex justify-content-between
+                        align-items-center py-3">
+
+                <h5 class="mb-0">
+                    Lista linii
+                </h5>
+
+                <span class="badge bg-secondary">
+                    @ViewModel.TotalCount
+                </span>
+
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle mb-0">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Nazwa linii</th>
+                            <th>Status</th>
+                            <th class="text-end">Akcje</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @if (ViewModel.Lines.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="4"
+                                    class="text-center text-muted py-5">
+                                    Nie znaleziono linii autobusowych.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var line in ViewModel.Lines)
+                            {
+                                <tr>
+                                    <td>@line.Id</td>
+
+                                    <td>
+                                        <span class="fw-semibold">
+                                            @line.Name
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        @if (line.IsActive)
+                                        {
+                                            <span class="badge bg-success">
+                                                Aktywna
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">
+                                                Nieaktywna
+                                            </span>
+                                        }
+                                    </td>
+
+                                    <td class="text-end">
+                                        <div class="d-flex justify-content-end gap-2">
+
+                                            <button type="button"
+                                                    class="btn btn-outline-primary btn-sm"
+                                                    disabled="@(!line.IsActive || ViewModel.IsChangingStatus)"
+                                                    @onclick="() => ViewModel.OpenEditForm(line)">
+                                                Edytuj
+                                            </button>
+                                            
+                                            @if (line.IsActive)
+                                            {
+                                                <a class="btn btn-outline-secondary btn-sm"
+                                                href="@($"/routes/{line.Id}")">
+                                                    Zarządzaj trasą
+                                                </a>
+                                            }
+
+                                            @if (line.IsActive)
+                                            {
+                                                @if (PendingDeactivateId == line.Id)
+                                                {
+                                                    <button type="button"
+                                                            class="btn btn-danger btn-sm"
+                                                            disabled="@ViewModel.IsChangingStatus"
+                                                            @onclick="() => ConfirmDeactivateAsync(line.Id)">
+                                                        Potwierdź
+                                                    </button>
+
+                                                    <button type="button"
+                                                            class="btn btn-outline-secondary btn-sm"
+                                                            disabled="@ViewModel.IsChangingStatus"
+                                                            @onclick="CancelDeactivate">
+                                                        Anuluj
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <button type="button"
+                                                            class="btn btn-outline-danger btn-sm"
+                                                            disabled="@ViewModel.IsChangingStatus"
+                                                            @onclick="() => RequestDeactivate(line.Id)">
+                                                        Dezaktywuj
+                                                    </button>
+                                                }
+                                            }
+                                            else
+                                            {
+                                                <button type="button"
+                                                        class="btn btn-outline-success btn-sm"
+                                                        disabled="@ViewModel.IsChangingStatus"
+                                                        @onclick="() => ViewModel.ChangeStatusAsync(line.Id, true)">
+                                                    Aktywuj
+                                                </button>
+                                            }
+
+                                        </div>
+                                    </td>
+
+                                </tr>
+                            }
+                        }
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <div class="card-footer bg-transparent py-3">
+
+                <div class="d-flex justify-content-between
+                            align-items-center flex-wrap gap-2">
+
+                    <span class="text-muted small">
+                        Strona @ViewModel.PageNumber
+                        z @Math.Max(1, ViewModel.TotalPages)
+                    </span>
+
+                    <div class="d-flex gap-2">
+
+                        <button type="button"
+                                class="btn btn-outline-primary btn-sm"
+                                disabled="@(!ViewModel.HasPreviousPage || ViewModel.IsLoading)"
+                                @onclick="ViewModel.PreviousPageAsync">
+                            Poprzednia
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-outline-primary btn-sm"
+                                disabled="@(!ViewModel.HasNextPage || ViewModel.IsLoading)"
+                                @onclick="ViewModel.NextPageAsync">
+                            Następna
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+    }
+
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadAsync();
+    }
+
+    private async Task SearchAsync()
+    {
+        await ViewModel.SearchAsync();
+    }
+
+    private int? PendingDeactivateId;
+
+    private void RequestDeactivate(int id)
+    {
+        PendingDeactivateId = id;
+    }
+
+    private void CancelDeactivate()
+    {
+        PendingDeactivateId = null;
+    }
+
+    private async Task ConfirmDeactivateAsync(int id)
+    {
+        if (PendingDeactivateId != id)
+            return;
+
+        PendingDeactivateId = null;
+
+        await ViewModel.ChangeStatusAsync(id, false);
+    }
+
+}

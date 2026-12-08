@@ -1,0 +1,54 @@
+﻿
+<nav class="admin-nav">
+    <NavLink href="/" Match="NavLinkMatch.All">
+        <span>📊</span> Dashboard
+    </NavLink>
+
+    <NavLink href="/users">
+        <span>👥</span> Użytkownicy
+    </NavLink>
+
+    <NavLink href="/vehicles">
+        <span>🚌</span> Pojazdy
+    </NavLink>
+
+    <NavLink href="/lines">
+        <span>🛣️</span> Linie i trasy
+    </NavLink>
+
+    <NavLink href="/stops">
+        <span>📍</span> Przystanki
+    </NavLink>
+
+    <NavLink href="/scheduled-trips">
+        <span>🗓️</span> Rozkłady jazdy
+    </NavLink>
+
+    <NavLink href="/service-calendars">
+        <span>📅</span> Kalendarze usług
+    </NavLink>
+
+    <NavLink href="/ticket-types">
+        <span>🎫</span> Rodzaje Biletów
+    </NavLink>
+
+    <NavLink href="/tickets">
+        <span>🎫</span> Bilety
+    </NavLink>
+
+    <NavLink href="/reports">
+        <span>📈</span> Statystyki
+    </NavLink>
+
+    <div class="nav-item px-3 mt-4">
+        <form method="post" action="/auth/logout">
+            <AntiforgeryToken />
+
+            <button type="submit"
+                    class="nav-link btn btn-link text-danger w-100 text-start">
+                Wyloguj się
+            </button>
+        </form>
+    </div>
+
+</nav>

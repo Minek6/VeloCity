@@ -1,0 +1,331 @@
+@page "/service-calendars/{CalendarId:int}/exceptions"
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using VeloCity.Admin.ViewModels
+
+@attribute [Authorize(Policy = "AdminOnly")]
+
+@inject ServiceCalendarExceptionsViewModel ViewModel
+
+<PageTitle>Wyjątki kalendarza</PageTitle>
+
+<a href="/service-calendars"
+   class="btn btn-outline-secondary mb-3">
+
+    Powrót do kalendarzy
+
+</a>
+
+<h2 class="mb-4">Wyjątki kalendarza</h2>
+
+@if (ViewModel.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ErrorMessage
+    </div>
+}
+
+@if (ViewModel.SuccessMessage is not null)
+{
+    <div class="alert alert-success">
+        @ViewModel.SuccessMessage
+    </div>
+}
+
+@if (ViewModel.IsLoading)
+{
+    <p>Ładowanie danych...</p>
+}
+else if (ViewModel.Calendar is not null)
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+
+            <div class="d-flex justify-content-between
+                        align-items-center">
+
+                <div>
+
+                    <h4>@ViewModel.Calendar.Name</h4>
+
+                    <p class="text-muted mb-0">
+
+                        Obowiązuje od
+                        @ViewModel.Calendar.ValidFrom.ToString("dd.MM.yyyy")
+                        do
+                        @ViewModel.Calendar.ValidTo.ToString("dd.MM.yyyy")
+
+                    </p>
+
+                </div>
+
+                <button type="button"
+                        class="btn btn-primary"
+                        disabled="@(!ViewModel.CanCreate)"
+                        @onclick="ViewModel.OpenCreateForm">
+
+                    + Dodaj wyjątek
+
+                </button>
+
+            </div>
+
+        </div>
+    </div>
+}
+
+@if (ViewModel.IsFormVisible)
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+
+            <h4 class="mb-4">Dodaj wyjątek</h4>
+
+            <EditForm Model="ViewModel.Form"
+                      @key="ViewModel.Form"
+                      OnValidSubmit="ViewModel.SaveAsync">
+
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <fieldset disabled="@ViewModel.IsSaving">
+
+                    <div class="row g-3">
+
+                        <div class="col-md-6">
+
+                            <label class="form-label">
+                                Data wyjątku
+                            </label>
+
+                            <InputDate
+                                class="form-control"
+                                @bind-Value="ViewModel.Form.Date" />
+
+                        </div>
+
+                        <div class="col-md-6">
+
+                            <label class="form-label">
+                                Rodzaj wyjątku
+                            </label>
+
+                            <InputSelect
+                                class="form-select"
+                                @bind-Value="ViewModel.Form.IsAdded">
+
+                                <option value="false">
+                                    Wyłącz kursowanie
+                                </option>
+
+                                <option value="true">
+                                    Dodaj kursowanie
+                                </option>
+
+                            </InputSelect>
+
+                        </div>
+
+                    </div>
+
+                    @if (ViewModel.Form.IsAdded)
+                    {
+                        <div class="alert alert-info mt-3">
+
+                            Wszystkie kursy przypisane do tego
+                            kalendarza będą planowo obowiązywać
+                            we wskazanym dniu.
+
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-warning mt-3">
+
+                            Wszystkie kursy przypisane do tego
+                            kalendarza zostaną wyłączone
+                            we wskazanym dniu.
+
+                        </div>
+                    }
+
+                    <div class="d-flex gap-2 mt-4">
+
+                        <button type="submit"
+                                class="btn btn-primary">
+
+                            @(ViewModel.IsSaving
+                                ? "Zapisywanie..."
+                                : "Dodaj wyjątek")
+
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-secondary"
+                                @onclick="ViewModel.CloseForm">
+
+                            Anuluj
+
+                        </button>
+
+                    </div>
+
+                </fieldset>
+
+            </EditForm>
+
+        </div>
+    </div>
+}
+
+@if (ViewModel.PendingDeleteException is { } exceptionToDelete)
+{
+    <div class="card border-danger mb-4">
+        <div class="card-body p-4">
+
+            <h4 class="text-danger">
+                Potwierdzenie usunięcia wyjątku
+            </h4>
+
+            <p>
+
+                Czy na pewno chcesz usunąć wyjątek
+                z dnia
+                <strong>
+                    @exceptionToDelete.Date.ToString("dd.MM.yyyy")
+                </strong>?
+
+            </p>
+
+            <p class="text-muted">
+
+                Po usunięciu wyjątku dla tej daty ponownie
+                zacznie obowiązywać standardowy kalendarz.
+
+            </p>
+
+            <div class="d-flex gap-2">
+
+                <button type="button"
+                        class="btn btn-danger"
+                        disabled="@(!ViewModel.CanDelete)"
+                        @onclick="ViewModel.ConfirmDeleteExceptionAsync">
+
+                    @(ViewModel.IsDeleting
+                        ? "Usuwanie..."
+                        : "Potwierdź usunięcie")
+
+                </button>
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        disabled="@ViewModel.IsDeleting"
+                        @onclick="ViewModel.CancelDeleteException">
+
+                    Anuluj
+
+                </button>
+
+            </div>
+
+        </div>
+    </div>
+}
+
+@if (!ViewModel.IsLoading &&
+     ViewModel.Calendar is not null)
+{
+    @if (ViewModel.Exceptions.Count == 0)
+    {
+        <div class="alert alert-info">
+
+            Brak wyjątków dla tego kalendarza.
+
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+
+            <table class="table table-striped
+                          table-hover align-middle">
+
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Data</th>
+                        <th>Rodzaj wyjątku</th>
+                        <th>Akcje</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @foreach (var exception in ViewModel.Exceptions)
+                    {
+                        <tr>
+
+                            <td>@exception.Id</td>
+
+                            <td>
+                                @exception.Date.ToString("dd.MM.yyyy")
+                            </td>
+
+                            <td>
+
+                                @if (exception.IsAdded)
+                                {
+                                    <span class="badge bg-success">
+
+                                        Dodatkowe kursowanie
+
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">
+
+                                        Brak kursowania
+
+                                    </span>
+                                }
+
+                            </td>
+
+                            <td>
+
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        disabled="@(!ViewModel.CanDelete ||
+                                            ViewModel.PendingDeleteExceptionId.HasValue)"
+                                        @onclick="() => ViewModel.RequestDeleteException(exception.Id)">
+
+                                    Usuń
+
+                                </button>
+
+                            </td>
+
+                        </tr>
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+    }
+}
+
+@code {
+    [Parameter]
+    public int CalendarId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await ViewModel.LoadAsync(CalendarId);
+    }
+
+    
+}

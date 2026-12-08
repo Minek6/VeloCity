@@ -1,0 +1,698 @@
+@page "/routes/{LineId:int}"
+@using Microsoft.AspNetCore.Authorization
+@using VeloCity.Admin.ViewModels
+@using VeloCity.Admin.Components.Shared
+@attribute [Authorize(Roles = "Admin")]
+@inject RoutesViewModel ViewModel
+
+<PageTitle>Edytor tras - VeloCity</PageTitle>
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Edytor tras</h2>
+            <p class="text-muted mb-0">
+                Zarządzanie wariantami tras autobusowych
+            </p>
+        </div>
+
+        <a href="/lines" class="btn btn-outline-secondary">
+            Powrót do linii
+        </a>
+    </div>
+    
+
+    @if (ViewModel.IsLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary"></div>
+            <p class="mt-3 text-muted">Pobieranie tras...</p>
+        </div>
+    }
+    else
+    {
+
+        @if (ViewModel.SuccessMessage is not null)
+        {
+            <div class="alert alert-success">
+                @ViewModel.SuccessMessage
+            </div>
+        }
+
+        @if (ViewModel.ErrorMessage is not null)
+        {
+            <div class="alert alert-danger">
+                @ViewModel.ErrorMessage
+            </div>
+        }
+
+        @if (ViewModel.Line is not null)
+        {
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <small class="text-muted">Linia autobusowa</small>
+                            <h3 class="fw-bold mb-0">
+                                @ViewModel.Line.Name
+                            </h3>
+                        </div>
+
+                        <span class="badge bg-primary">
+                            ID: @ViewModel.Line.Id
+                        </span>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="btn @(ViewModel.SelectedDirection == 0 ? "btn-primary" : "btn-outline-primary")"
+                                disabled="@ViewModel.IsLoadingRoute"
+                                @onclick="() => ChangeDirection(0)">
+                            Kierunek 0
+                        </button>
+
+                        <button class="btn @(ViewModel.SelectedDirection == 1 ? "btn-primary" : "btn-outline-primary")"
+                                disabled="@ViewModel.IsLoadingRoute"
+                                @onclick="() => ChangeDirection(1)">
+                            Kierunek 1
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+
+            <div class="row g-4">
+            
+            @if (ViewModel.IsRouteFormVisible)
+            {
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-body p-4">
+
+                        <h4 class="mb-4">
+
+                            @(ViewModel.IsEditingRoute
+                                ? "Edytuj wariant"
+                                : "Dodaj nowy wariant")
+
+                        </h4>
+
+                        @if (ViewModel.RouteFormErrorMessage is not null)
+                        {
+                            <div class="alert alert-danger">
+                                @ViewModel.RouteFormErrorMessage
+                            </div>
+                        }
+
+                        <EditForm Model="ViewModel.RouteForm"
+                                @key="ViewModel.RouteForm"
+                                OnValidSubmit="ViewModel.SaveRouteAsync">
+
+                            <DataAnnotationsValidator />
+
+                            <ValidationSummary class="text-danger" />
+
+                            <fieldset disabled="@ViewModel.IsSavingRoute">
+
+                                <div class="row g-3">
+
+                                    <div class="col-md-8">
+
+                                        <label class="form-label">
+                                            Nazwa wariantu
+                                        </label>
+
+                                        <InputText
+                                            class="form-control"
+                                            maxlength="150"
+                                            placeholder="Wprowadź nazwę wariantu"
+                                            @bind-Value="ViewModel.RouteForm.Name" />
+
+                                        <ValidationMessage
+                                            For="() => ViewModel.RouteForm.Name" />
+
+                                    </div>
+
+                                    <div class="col-md-4">
+
+                                        <label class="form-label">
+                                            Kierunek
+                                        </label>
+
+                                        <InputSelect
+                                            class="form-select"
+                                            disabled="@(!ViewModel.CanChangeRouteDirection)"
+                                            @bind-Value="ViewModel.RouteForm.Direction">
+
+                                            <option value="0">
+                                                Kierunek 0
+                                            </option>
+
+                                            <option value="1">
+                                                Kierunek 1
+                                            </option>
+
+                                        </InputSelect>
+
+                                        <ValidationMessage
+                                            For="() => ViewModel.RouteForm.Direction" />
+
+                                    </div>
+
+                                </div>
+
+                                @if (!ViewModel.IsEditingRoute)
+                                {
+                                    <div class="alert alert-info mt-3">
+
+                                        Nowy wariant będzie nieaktywny.
+                                        Po zapisaniu dodaj przystanki,
+                                        a następnie aktywuj wariant.
+
+                                    </div>
+                                }
+                                else if (!ViewModel.CanChangeRouteDirection)
+                                {
+                                    <div class="alert alert-warning mt-3">
+
+                                        Kierunek można zmienić wyłącznie
+                                        dla nieaktywnego wariantu,
+                                        który nie posiada przystanków ani kursów.
+
+                                    </div>
+                                }
+
+                                <div class="d-flex gap-2 mt-4">
+
+                                    <button type="submit"
+                                            class="btn btn-primary"
+                                            disabled="@ViewModel.IsSavingRoute">
+
+                                        @(ViewModel.IsSavingRoute
+                                            ? "Zapisywanie..."
+                                            : ViewModel.IsEditingRoute
+                                                ? "Zapisz zmiany"
+                                                : "Dodaj wariant")
+
+                                    </button>
+
+                                    <button type="button"
+                                            class="btn btn-secondary"
+                                            disabled="@ViewModel.IsSavingRoute"
+                                            @onclick="ViewModel.CloseRouteForm">
+
+                                        Anuluj
+
+                                    </button>
+
+                                </div>
+
+                            </fieldset>
+
+                        </EditForm>
+
+                    </div>
+                </div>
+            }
+            else if (ViewModel.PendingDeleteRouteId is int routeId)
+            {
+                <div class="card border-danger mb-4">
+                    <div class="card-body p-4">
+
+                        <h4 class="text-danger mb-3">
+                            Potwierdzenie usunięcia wariantu
+                        </h4>
+
+                        <p>
+                            Czy na pewno chcesz usunąć wariant:
+                            <strong>@ViewModel.SelectedRoute?.Name</strong>
+                            (ID: @routeId)?
+                        </p>
+
+                        <p>
+                            Usunięte zostaną również wszystkie
+                            przypisania przystanków do tego wariantu.
+                        </p>
+
+                        <p class="text-muted">
+                            Fizyczne przystanki oraz linia
+                            pozostaną bez zmian.
+                        </p>
+
+                        <div class="d-flex gap-2">
+
+                            <button type="button"
+                                    class="btn btn-danger"
+                                    disabled="@(!ViewModel.CanDeleteRoute)"
+                                    @onclick="ViewModel.ConfirmDeleteRouteAsync">
+
+                                @(ViewModel.IsDeletingRoute
+                                    ? "Usuwanie..."
+                                    : "Potwierdź usunięcie")
+
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-secondary"
+                                    disabled="@ViewModel.IsDeletingRoute"
+                                    @onclick="ViewModel.CancelDeleteRoute">
+
+                                Anuluj
+
+                            </button>
+
+                        </div>
+
+                    </div>
+                </div>
+            }
+                <div class="col-lg-4">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-transparent py-3">
+                            <h5 class="mb-0">Warianty trasy</h5>
+
+                            <button type="button"
+                                    class="btn btn-primary"
+                                    disabled="@(!ViewModel.CanCreateRoute)"
+                                    @onclick="ViewModel.OpenCreateRouteForm">
+
+                                + Dodaj wariant
+
+                            </button>
+                        </div>
+
+                        <div class="list-group list-group-flush">
+
+                            @if (!ViewModel.CurrentRoutes.Any())
+                            {
+                                <div class="p-4 text-muted">
+                                    Brak wariantów dla tego kierunku.
+                                </div>
+                            }
+
+                            @foreach (var route in ViewModel.CurrentRoutes)
+                            {
+                                <div class="list-group-item p-3" @key="route.Id">
+
+                                    <button type="button"
+                                            class="btn btn-link text-start text-decoration-none p-0 w-100"
+                                            disabled="@(ViewModel.IsLoadingRoute || ViewModel.IsChangingStatus)"
+                                            @onclick="() => SelectRoute(route.Id)">
+
+                                        <div class="fw-semibold">
+                                            @route.Name
+                                        </div>
+
+                                        <div class="text-muted small mt-1">
+                                            ID: @route.Id
+                                            | Przystanki: @route.StopsCount
+                                        </div>
+
+                                    </button>
+
+                                    <div class="d-flex justify-content-between
+                                                align-items-center mt-3">
+
+                                        @if (route.IsActive)
+                                        {
+                                            <span class="badge bg-success">
+                                                Aktywny
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">
+                                                Nieaktywny
+                                            </span>
+                                        }
+
+                                        @if (route.IsActive)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-outline-danger btn-sm"
+                                                    disabled="@ViewModel.IsChangingStatus"
+                                                    @onclick="() => ChangeStatus(route.Id, false)">
+                                                Dezaktywuj
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-outline-success btn-sm"
+                                                    disabled="@ViewModel.IsChangingStatus"
+                                                    @onclick="() => ChangeStatus(route.Id, true)">
+                                                Aktywuj
+                                            </button>
+                                        }
+
+                                    </div>
+                                    @if (ViewModel.SelectedRoute is not null &&
+                                            ViewModel.Line is not null &&
+                                            !ViewModel.HasUnsavedSequenceChanges &&
+                                            !ViewModel.IsSavingSequence &&
+                                            !ViewModel.IsLoadingRoute &&
+                                            !ViewModel.IsChangingStatus &&
+                                            !ViewModel.IsAddingStop &&
+                                            !ViewModel.IsRemovingStop)
+                                        {
+                                            <a class="btn btn-outline-primary btn-sm"
+                                            href="@($"/scheduled-trips?lineId={ViewModel.Line.Id}&routeId={ViewModel.SelectedRoute.Id}")">
+
+                                                Rozkład jazdy
+
+                                            </a>
+                                        }
+                                    
+                                    <button type="button"
+                                            class="btn btn-outline-primary btn-sm"
+                                            disabled="@(!ViewModel.CanEditRoute)"
+                                            @onclick="ViewModel.OpenEditRouteForm">
+
+                                        Edytuj wariant
+
+                                    </button>
+
+                                    <button type="button"
+                                            class="btn btn-outline-danger"
+                                            disabled="@(!ViewModel.CanDeleteRoute ||
+                                                ViewModel.PendingDeleteRouteId.HasValue)"
+                                            @onclick="ViewModel.RequestDeleteRoute">
+
+                                        Usuń wariant
+
+                                    </button>
+
+                                </div>
+                            }
+
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-8">
+                    <div class="card border-0 shadow-sm">
+
+                        <div class="card-header bg-transparent py-3">
+                            <h5 class="mb-0">
+                                Przystanki wariantu
+                            </h5>
+                        </div>
+
+                        <div class="card-body">
+
+                            @if (ViewModel.IsLoadingRoute)
+                            {
+                                <div class="text-center py-5">
+                                    <div class="spinner-border text-primary"></div>
+                                </div>
+                            }
+                            else if (ViewModel.SelectedRoute is null)
+                            {
+                                <p class="text-muted text-center py-4">
+                                    Wybierz wariant trasy.
+                                </p>
+                            }
+                            else
+                            {
+                                <div class="mb-3">
+                                    <h5>@ViewModel.SelectedRoute.Name</h5>
+                                    <span class="text-muted small">
+                                        RouteId: @ViewModel.SelectedRoute.Id
+                                        | Przystanki: @ViewModel.CurrentStops.Count
+                                    </span>
+                                </div>
+
+                                <div class="border rounded p-3 mb-4">
+
+                                    <h6 class="fw-bold mb-3">
+                                        Dodaj przystanek do wariantu
+                                    </h6>
+
+                                    @if (ViewModel.SelectedRoute.IsActive)
+                                    {
+                                        <div class="alert alert-info mb-0">
+                                            Wariant jest aktywny.
+                                            Aby edytować listę przystanków,
+                                            najpierw dezaktywuj wariant trasy.
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="input-group mb-3">
+
+                                            <input class="form-control"
+                                                placeholder="Wpisz nazwę przystanku..."
+                                                @bind="ViewModel.StopSearchTerm"
+                                                @bind:event="oninput" />
+
+                                            <button type="button"
+                                                    class="btn btn-outline-primary"
+                                                    disabled="@ViewModel.IsSearchingStops"
+                                                    @onclick="ViewModel.SearchStopsAsync">
+                                                Szukaj
+                                            </button>
+
+                                        </div>
+
+                                        @if (ViewModel.IsSearchingStops)
+                                        {
+                                            <p class="text-muted">Wyszukiwanie...</p>
+                                        }
+
+                                        @if (ViewModel.AvailableStops.Any())
+                                        {
+                                            <select class="form-select mb-3"
+                                                    @bind="ViewModel.SelectedStopId">
+
+                                                <option value="">Wybierz przystanek</option>
+
+                                                @foreach (var stop in ViewModel.AvailableStops)
+                                                {
+                                                    <option value="@stop.Id">
+                                                        @stop.Name (ID: @stop.Id)
+                                                    </option>
+                                                }
+
+                                            </select>
+
+                                            <button type="button"
+                                                    class="btn btn-primary"
+                                                    disabled="@(ViewModel.SelectedStopId is null || ViewModel.IsAddingStop || ViewModel.HasUnsavedSequenceChanges || ViewModel.IsSavingSequence)"
+                                                    @onclick="ViewModel.AddStopAsync">
+
+                                                @(ViewModel.IsAddingStop
+                                                    ? "Dodawanie..."
+                                                    : "Dodaj na koniec trasy")
+
+                                            </button>
+                                        }
+
+                                        @if (ViewModel.StopErrorMessage is not null)
+                                        {
+                                            <div class="alert alert-danger mt-3 mb-0">
+                                                @ViewModel.StopErrorMessage
+                                            </div>
+                                        }
+                                    }
+
+                                </div>
+
+                                @if (!ViewModel.CurrentStops.Any())
+                                {
+                                    <p class="text-muted">
+                                        Ten wariant nie ma jeszcze przystanków.
+                                    </p>
+                                }
+                                else
+                                {
+                                    <div class="table-responsive">
+                                        <table class="table table-hover align-middle">
+                                            <thead>
+                                                <tr>
+                                                    <th>Lp.</th>
+                                                    <th>Przystanek</th>
+                                                    <th>ID przystanku</th>
+                                                    <th>Sequence</th>
+                                                    <th class="text-center">Kolejność</th>
+                                                    <th class="text-end">Akcje</th>
+                                                </tr>
+                                            </thead>
+
+                                            <tbody>
+                                                @for (int i = 0; i < ViewModel.EditableStops.Count; i++)
+                                                {
+                                                    var stop = ViewModel.EditableStops[i];
+
+                                                    <tr @key="stop.Id">
+                                                        <td>@(i + 1)</td>
+
+                                                        <td class="fw-semibold">
+                                                            @stop.StopName
+                                                        </td>
+
+                                                        <td>@stop.StopId</td>
+
+                                                        <td>@stop.Sequence</td>
+
+                                                        <td class="text-center">
+                                                            @if (ViewModel.SelectedRoute?.IsActive == false)
+                                                            {
+                                                                <div class="btn-group btn-group-sm">
+
+                                                                    <button type="button"
+                                                                            class="btn btn-outline-secondary"
+                                                                            title="Przesuń w górę"
+                                                                            disabled="@(i == 0 ||
+                                                                                ViewModel.IsSavingSequence ||
+                                                                                ViewModel.IsRemovingStop ||
+                                                                                ViewModel.IsAddingStop)"
+                                                                            @onclick="() => ViewModel.MoveStopUp(stop.Id)">
+                                                                        ↑
+                                                                    </button>
+
+                                                                    <button type="button"
+                                                                            class="btn btn-outline-secondary"
+                                                                            title="Przesuń w dół"
+                                                                            disabled="@(i == ViewModel.EditableStops.Count - 1 ||
+                                                                                ViewModel.IsSavingSequence ||
+                                                                                ViewModel.IsRemovingStop ||
+                                                                                ViewModel.IsAddingStop)"
+                                                                            @onclick="() => ViewModel.MoveStopDown(stop.Id)">
+                                                                        ↓
+                                                                    </button>
+
+                                                                </div>
+                                                            }
+                                                        </td>
+
+                                                        <td class="text-end">
+
+                                                            @if (ViewModel.SelectedRoute?.IsActive == false)
+                                                            {
+                                                                @if (ViewModel.PendingDeleteStopId == stop.Id)
+                                                                {
+                                                                    <div class="d-flex justify-content-end gap-2">
+                                                                        <button type="button"
+                                                                                class="btn btn-danger btn-sm"
+                                                                                disabled="@ViewModel.IsRemovingStop"
+                                                                                @onclick="ViewModel.ConfirmRemoveStopAsync">
+                                                                            Potwierdź
+                                                                        </button>
+
+                                                                        <button type="button"
+                                                                                class="btn btn-outline-secondary btn-sm"
+                                                                                disabled="@ViewModel.IsRemovingStop"
+                                                                                @onclick="ViewModel.CancelRemoveStop">
+                                                                            Anuluj
+                                                                        </button>
+                                                                    </div>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <button type="button"
+                                                                            class="btn btn-outline-danger btn-sm"
+                                                                            disabled="@(ViewModel.IsRemovingStop || ViewModel.IsAddingStop || ViewModel.HasUnsavedSequenceChanges || ViewModel.IsSavingSequence)"
+                                                                            @onclick="() => ViewModel.RequestRemoveStop(stop.Id)">
+                                                                        Usuń
+                                                                    </button>
+                                                                }
+                                                            }
+
+                                                        </td>
+
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    @if (ViewModel.SelectedRoute?.IsActive == false)
+                                    {
+                                        <div class="d-flex justify-content-end gap-2 mt-3">
+
+                                            <button type="button"
+                                                    class="btn btn-outline-secondary"
+                                                    disabled="@(!ViewModel.HasUnsavedSequenceChanges ||
+                                                                ViewModel.IsSavingSequence)"
+                                                    @onclick="ViewModel.CancelSequenceChanges">
+                                                Anuluj zmiany
+                                            </button>
+
+                                            <button type="button"
+                                                    class="btn btn-primary"
+                                                    disabled="@(!ViewModel.HasUnsavedSequenceChanges ||
+                                                                ViewModel.IsSavingSequence ||
+                                                                ViewModel.IsAddingStop ||
+                                                                ViewModel.IsRemovingStop)"
+                                                    @onclick="ViewModel.SaveSequenceAsync">
+
+                                                @(ViewModel.IsSavingSequence
+                                                    ? "Zapisywanie..."
+                                                    : "Zapisz kolejność")
+
+                                            </button>
+
+                                        </div>
+
+                                        @if (ViewModel.HasUnsavedSequenceChanges)
+                                        {
+                                            <div class="alert alert-warning mt-3 mb-0">
+                                                Masz niezapisane zmiany kolejności przystanków.
+                                                Zapisz je lub anuluj przed wybraniem innego wariantu.
+                                            </div>
+                                        }
+                                    }
+
+                                }
+                            }
+
+                        </div>
+                        
+                    </div>
+                </div>
+@if (ViewModel.SelectedRoute is not null)
+                        {
+                            <RouteGeometryPanel
+                                @key="ViewModel.SelectedRoute"
+                                RouteId="ViewModel.SelectedRoute.Id"
+                                Disabled="@(ViewModel.HasUnsavedSequenceChanges ||
+                                            ViewModel.IsSavingSequence ||
+                                            ViewModel.IsLoadingRoute ||
+                                            ViewModel.IsAddingStop ||
+                                            ViewModel.IsRemovingStop)" />
+                        }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int LineId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "routeId")]
+    public int? RouteId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await ViewModel.LoadAsync(LineId, RouteId);
+    }
+
+    private async Task ChangeDirection(int direction)
+    {
+        await ViewModel.ChangeDirectionAsync(direction);
+    }
+
+    private async Task SelectRoute(int routeId)
+    {
+        await ViewModel.SelectRouteAsync(routeId);
+    }
+    private async Task ChangeStatus(
+        int routeId,
+        bool activate)
+    {
+        await ViewModel.ChangeStatusAsync(
+            routeId,
+            activate);
+    }
+}

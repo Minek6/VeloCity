@@ -1,0 +1,322 @@
+@page "/ticket-types"
+@using Microsoft.AspNetCore.Authorization
+@using VeloCity.Admin.Models.Dto
+@using VeloCity.Admin.ViewModels
+@attribute [Authorize(Policy = "AdminOnly")]
+@inject TicketTypesViewModel ViewModel
+
+<PageTitle>Rodzaje biletów — VeloCity.Admin</PageTitle>
+
+<div class="mb-4">
+    <h2 class="fw-bold">Rodzaje biletów</h2>
+
+    <p class="text-muted">
+        Zarządzanie ofertą biletową VeloCity
+    </p>
+
+    <button type="button"
+            class="btn btn-primary mt-2"
+            @onclick="ViewModel.OpenCreateForm">
+        + Dodaj rodzaj biletu
+    </button>
+</div>
+
+@if (ViewModel.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ErrorMessage
+    </div>
+}
+
+@if (ViewModel.SuccessMessage is not null)
+{
+    <div class="alert alert-success">
+        @ViewModel.SuccessMessage
+    </div>
+}
+
+@if (ViewModel.IsCreateFormVisible)
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+
+            <h4 class="mb-3">
+                @(ViewModel.IsEditing
+                    ? "Edytuj rodzaj biletu"
+                    : "Nowy rodzaj biletu")
+            </h4>
+
+            <EditForm Model="ViewModel.CreateForm"
+                    @key="ViewModel.CreateForm"
+                    OnValidSubmit="ViewModel.SaveAsync">
+
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="row g-3 mb-3">
+
+                    <div class="col-12">
+                        <label class="form-label">Nazwa biletu</label>
+                        <InputText class="form-control"
+                                @bind-Value="ViewModel.CreateForm.Name" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Cena (zł)</label>
+                        <InputNumber class="form-control"
+                                    step="0.01"
+                                    min="0.01"
+                                    @bind-Value="ViewModel.CreateForm.Price" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Czas ważności (min)</label>
+                        <InputNumber class="form-control"
+                                    min="0"
+                                    @bind-Value="ViewModel.CreateForm.DurationInMinutes" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Limit stref</label>
+                        <InputNumber class="form-control"
+                                    min="0"
+                                    @bind-Value="ViewModel.CreateForm.ZoneLimit" />
+                    </div>
+
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit"
+                            class="btn btn-primary"
+                            disabled="@ViewModel.IsCreating">
+                        @(ViewModel.IsCreating
+                            ? "Zapisywanie..."
+                            : ViewModel.IsEditing
+                                ? "Zapisz zmiany"
+                                : "Dodaj rodzaj biletu")
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-secondary"
+                            disabled="@ViewModel.IsCreating"
+                            @onclick="ViewModel.CloseCreateForm">
+                        Anuluj
+                    </button>
+                </div>
+
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (ViewModel.IsLoading)
+{
+    <p>Ładowanie rodzajów biletów...</p>
+}
+else
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Nazwa</th>
+                            <th>Cena</th>
+                            <th>Czas ważności</th>
+                            <th>Strefa</th>
+                            <th>Status</th>
+                            <th>Akcje</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var ticket in ViewModel.TicketTypes)
+                        {
+                            <tr>
+                                <td>@ticket.Id</td>
+                                <td>@ticket.Name</td>
+                                <td>@ticket.Price.ToString("N2") zł</td>
+
+                                <td>
+                                    @(ticket.DurationInMinutes == 0
+                                        ? "Bez limitu czasu"
+                                        : $"{ticket.DurationInMinutes} min")
+                                </td>
+
+                                <td>@ticket.ZoneLimit</td>
+
+                                <td>
+                                    @if (ticket.IsActive)
+                                    {
+                                        <span class="badge bg-success">
+                                            Aktywny
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">
+                                            Nieaktywny
+                                        </span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="d-flex gap-2">
+
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary"
+                                                disabled="@(ViewModel.IsCreating ||
+                                                            ViewModel.IsActivating ||
+                                                            ViewModel.IsDeactivating)"
+                                                @onclick="() => ViewModel.OpenEditForm(ticket)">
+                                            Edytuj
+                                        </button>
+
+                                        @if (ticket.IsActive)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger"
+                                                    disabled="@(ViewModel.IsCreating ||
+                                                                ViewModel.IsActivating ||
+                                                                ViewModel.IsDeactivating)"
+                                                    @onclick="() => AskChangeStatus(ticket)">
+                                                Dezaktywuj
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-success"
+                                                    disabled="@(ViewModel.IsCreating ||
+                                                                ViewModel.IsActivating ||
+                                                                ViewModel.IsDeactivating)"
+                                                    @onclick="() => AskChangeStatus(ticket)">
+                                                Aktywuj
+                                            </button>
+                                        }
+
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+
+                </table>
+            </div>
+
+            @if (ViewModel.TicketTypes.Count == 0)
+            {
+                <p class="text-muted text-center">
+                    Brak rodzajów biletów.
+                </p>
+            }
+
+        </div>
+    </div>
+
+@if (TicketTypeToChangeStatus is not null)
+{
+    var ticket = TicketTypeToChangeStatus;
+
+    <div class="card shadow-sm mt-4">
+        <div class="card-body">
+
+            <h5>
+                @(ticket.IsActive
+                    ? "Potwierdzenie dezaktywacji"
+                    : "Potwierdzenie aktywacji")
+            </h5>
+
+            <p>
+                Czy na pewno chcesz
+                @(ticket.IsActive ? "dezaktywować" : "aktywować")
+                rodzaj biletu
+                <strong>@ticket.Name</strong>?
+            </p>
+
+            @if (ticket.IsActive)
+            {
+                <p class="text-muted">
+                    Rodzaj biletu pozostanie w bazie danych,
+                    ale nie będzie wyświetlany w ofercie
+                    dostępnych biletów.
+                </p>
+            }
+            else
+            {
+                <p class="text-muted">
+                    Po aktywacji rodzaj biletu będzie ponownie
+                    dostępny w ofercie.
+                </p>
+            }
+
+            <div class="d-flex gap-2">
+
+                <button type="button"
+                        class="btn @(ticket.IsActive ? "btn-danger" : "btn-success")"
+                        disabled="@(ViewModel.IsActivating || ViewModel.IsDeactivating)"
+                        @onclick="ConfirmChangeStatus">
+
+                    @(ViewModel.IsActivating || ViewModel.IsDeactivating
+                        ? "Przetwarzanie..."
+                        : "Potwierdź")
+                </button>
+
+                <button type="button"
+                        class="btn btn-secondary"
+                        disabled="@(ViewModel.IsActivating || ViewModel.IsDeactivating)"
+                        @onclick="CancelChangeStatus">
+                    Anuluj
+                </button>
+
+            </div>
+        </div>
+    </div>
+}
+
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadAsync();
+    }
+
+    private TicketTypeDto? TicketTypeToChangeStatus;
+
+    private void AskChangeStatus(TicketTypeDto ticket)
+    {
+        TicketTypeToChangeStatus = ticket;
+    }
+
+    private void CancelChangeStatus()
+    {
+        TicketTypeToChangeStatus = null;
+    }
+
+    private async Task ConfirmChangeStatus()
+    {
+        if (TicketTypeToChangeStatus is null)
+            return;
+
+        var ticket = TicketTypeToChangeStatus;
+
+        if (ticket.IsActive)
+        {
+            await ViewModel.DeactivateAsync(ticket.Id);
+        }
+        else
+        {
+            await ViewModel.ActivateAsync(ticket.Id);
+        }
+
+        if (ViewModel.ErrorMessage is null)
+        {
+            TicketTypeToChangeStatus = null;
+        }
+    }
+
+}

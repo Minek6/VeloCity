@@ -1,0 +1,116 @@
+@using VeloCity.Admin.Models.Filters
+
+<div class="filter-panel">
+
+    <div class="filter-header">
+        <h5>Filtry</h5>
+
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary"
+                @onclick="OnReset">
+            Wyczyść
+        </button>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">
+            Wyszukaj
+        </label>
+
+        <input class="form-control"
+               type="search"
+               placeholder="@SearchPlaceholder"
+               value="@SearchTerm"
+               @oninput="OnSearchInput" />
+    </div>
+
+    @if (StatusOptions.Count > 0)
+    {
+        <div class="mb-3">
+            <label class="form-label">
+                @StatusLabel
+            </label>
+
+            <select class="form-select"
+                    value="@StatusFilter"
+                    @onchange="OnStatusChange">
+
+                @foreach (var option in StatusOptions)
+                {
+                    <option value="@option.Value">
+                        @option.Label
+                    </option>
+                }
+            </select>
+        </div>
+    }
+
+    @if (SortOptions.Count > 0)
+    {
+        <div class="mb-3">
+            <label class="form-label">
+                Sortowanie
+            </label>
+
+            <select class="form-select"
+                    value="@SortBy"
+                    @onchange="OnSortChange">
+
+                @foreach (var option in SortOptions)
+                {
+                    <option value="@option.Value">
+                        @option.Label
+                    </option>
+                }
+            </select>
+        </div>
+    }
+
+</div>
+
+@code {
+    [Parameter]
+    public string SearchTerm { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> SearchTermChanged { get; set; }
+
+    [Parameter]
+    public string StatusFilter { get; set; } = "all";
+
+    [Parameter]
+    public EventCallback<string> StatusFilterChanged { get; set; }
+
+    [Parameter]
+    public string SortBy { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> SortByChanged { get; set; }
+
+    [Parameter]
+    public string SearchPlaceholder { get; set; } = "Szukaj...";
+
+    [Parameter]
+    public string StatusLabel { get; set; } = "Status";
+
+    [Parameter]
+    public IReadOnlyList<FilterOption> StatusOptions { get; set; }
+        = [];
+
+    [Parameter]
+    public IReadOnlyList<FilterOption> SortOptions { get; set; }
+        = [];
+
+    [Parameter]
+    public EventCallback OnReset { get; set; }
+
+    private Task OnSearchInput(ChangeEventArgs e)
+        => SearchTermChanged.InvokeAsync(e.Value?.ToString() ?? "");
+
+    private Task OnStatusChange(ChangeEventArgs e)
+        => StatusFilterChanged.InvokeAsync(e.Value?.ToString() ?? "all");
+
+    private Task OnSortChange(ChangeEventArgs e)
+        => SortByChanged.InvokeAsync(e.Value?.ToString() ?? "");
+
+}
