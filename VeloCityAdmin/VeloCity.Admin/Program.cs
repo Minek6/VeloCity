@@ -95,6 +95,8 @@ builder.Services.AddScoped<ScheduledTripsViewModel>();
 builder.Services.AddScoped<ServiceCalendarsApiService>();
 builder.Services.AddScoped<ServiceCalendarsViewModel>();
 builder.Services.AddTransient<ServiceCalendarExceptionsViewModel>();
+builder.Services.AddScoped<TripsApiService>();
+builder.Services.AddScoped<TripsViewModel>();
 
 
 var app = builder.Build();

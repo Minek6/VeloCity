@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using VeloCity.Api.Features.Trips.Commands.CreateTrip;
-using VeloCity.Api.Features.Trips.Commands.DeleteTrip;
 using VeloCity.Api.Features.Trips.Commands.UpdateTrip;
 using VeloCity.Api.Features.Trips.Commands.ChangeTripStatus;
 
@@ -11,6 +10,7 @@ using VeloCity.Api.Features.Trips.DTOs;
 using VeloCity.Api.Features.Trips.Queries.GetTrips;
 using VeloCity.Api.Features.Trips.Queries.GetTrip;
 using VeloCity.Api.Features.Trips.Queries.GetTripStatusHistory;
+using VeloCity.Api.Features.Trips.Queries.GetTripPlannedStopTimes;
 using VeloCity.Api.Models.Enums;
 
 namespace VeloCity.Api.Controllers;
@@ -92,17 +92,7 @@ public class TripsController(IMediator mediator) : ControllerBase
         return NoContent();
     }
 
-    //ADMIN ONLY: delete trip (soft delete)
-    [Authorize(Roles = nameof(UserRole.Admin))]
-    [HttpDelete("{id:int}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteTrip(int id, CancellationToken ct)
-    {
-        await mediator.Send(new DeleteTripCommand(id), ct);
-        return NoContent();
-    }
-
+    //admin only: get trip status history
     [Authorize(Roles = nameof(UserRole.Admin))]
     [HttpGet("{id:int}/status-history")]
     public async Task<IActionResult> GetStatusHistory(
@@ -116,6 +106,25 @@ public class TripsController(IMediator mediator) : ControllerBase
         return Ok(result);
     }
 
+    //admin only: get planned stop times for trip
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpGet("{id:int}/planned-stop-times")]
+    [ProducesResponseType(
+        typeof(List<TripPlannedStopTimeDto>),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPlannedStopTimes(
+        int id,
+        CancellationToken ct)
+    {
+        var result = await mediator.Send(
+            new GetTripPlannedStopTimesQuery(id),
+            ct);
+
+        return Ok(result);
+    }
+
+    //admin driver only: start trip
     [Authorize(Roles = "Admin,Driver")]
     [HttpPost("{id:int}/start")]
     public async Task<IActionResult> StartTrip(
@@ -139,6 +148,7 @@ public class TripsController(IMediator mediator) : ControllerBase
         return NoContent();
     }
 
+    //admin driver only: complete trip
     [Authorize(Roles = "Admin,Driver")]
     [HttpPost("{id:int}/complete")]
     public async Task<IActionResult> CompleteTrip(
@@ -162,6 +172,7 @@ public class TripsController(IMediator mediator) : ControllerBase
         return NoContent();
     }
 
+    //admin driver only: cancel trip
     [Authorize(Roles = nameof(UserRole.Admin))]
     [HttpPost("{id:int}/cancel")]
     public async Task<IActionResult> CancelTrip(

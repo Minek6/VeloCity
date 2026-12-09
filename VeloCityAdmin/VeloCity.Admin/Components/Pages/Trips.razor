@@ -1,0 +1,248 @@
+@page "/trips"
+
+@using Microsoft.AspNetCore.Authorization
+@using VeloCity.Admin.ViewModels
+@using VeloCity.Admin.Models.Enums
+
+@attribute [Authorize(Policy = "AdminOnly")]
+
+@inject TripsViewModel ViewModel
+
+<PageTitle>Realizacje kursów - VeloCity Admin</PageTitle>
+
+<div class="mb-4">
+    <h2 class="fw-bold">Realizacje kursów</h2>
+
+    <p class="text-muted">
+        Zarządzanie realizacjami kursów,
+        przydziałami pojazdów i kierowców
+    </p>
+</div>
+
+@if (ViewModel.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ErrorMessage
+    </div>
+}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+
+        <div class="row g-3">
+
+            <div class="col-md-5">
+                <label class="form-label">Wyszukiwanie</label>
+
+                <input class="form-control"
+                       placeholder="Linia, kierowca, pojazd..."
+                       @bind="ViewModel.SearchTerm"
+                       disabled="@ViewModel.IsLoading" />
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Data</label>
+
+                <InputDate class="form-control"
+                           @bind-Value="ViewModel.SelectedDate"
+                           disabled="@ViewModel.IsLoading" />
+            </div>
+
+            <div class="col-md-4">
+                <label class="form-label">Status</label>
+
+                <select class="form-select"
+                        @bind="ViewModel.SelectedStatus"
+                        disabled="@ViewModel.IsLoading">
+
+                    <option value="">Wszystkie</option>
+
+                    <option value="@TripStatus.Scheduled">
+                        Zaplanowany
+                    </option>
+
+                    <option value="@TripStatus.InProgress">
+                        W trakcie
+                    </option>
+
+                    <option value="@TripStatus.Completed">
+                        Zakończony
+                    </option>
+
+                    <option value="@TripStatus.Cancelled">
+                        Anulowany
+                    </option>
+
+                </select>
+            </div>
+
+        </div>
+
+        <div class="d-flex gap-2 mt-3">
+
+            <button class="btn btn-primary"
+                    disabled="@ViewModel.IsLoading"
+                    @onclick="ViewModel.ApplyFiltersAsync">
+                Filtruj
+            </button>
+
+            <button class="btn btn-outline-secondary"
+                    disabled="@ViewModel.IsLoading"
+                    @onclick="ViewModel.ClearFiltersAsync">
+                Wyczyść
+            </button>
+
+        </div>
+
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+
+        <h5 class="mb-3">
+            Realizacje (@ViewModel.TotalCount)
+        </h5>
+
+        @if (ViewModel.IsLoading)
+        {
+            <p>Ładowanie realizacji...</p>
+        }
+        else if (ViewModel.Trips.Count == 0)
+        {
+            <p class="text-muted">
+                Brak realizacji kursów.
+            </p>
+        }
+        else
+        {
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Data</th>
+                            <th>Linia</th>
+                            <th>Wariant</th>
+                            <th>Pojazd</th>
+                            <th>Kierowca</th>
+                            <th>Odjazd</th>
+                            <th>Przyjazd</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var trip in ViewModel.Trips)
+                        {
+                            <tr>
+                                <td>@trip.Id</td>
+
+                                <td>
+                                    @trip.Date.ToString("dd.MM.yyyy")
+                                </td>
+
+                                <td>
+                                    <strong>@trip.LineName</strong>
+                                </td>
+
+                                <td>@trip.RouteName</td>
+
+                                <td>@trip.VehicleSideNumber</td>
+
+                                <td>@trip.DriverName</td>
+
+                                <td>
+                                    @FormatTime(trip.PlannedDepartureTime)
+                                </td>
+
+                                <td>
+                                    @FormatTime(trip.PlannedArrivalTime)
+                                </td>
+
+                                <td>
+                                    <span class="@GetStatusClass(trip.Status)">
+                                        @GetStatusName(trip.Status)
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <div class="d-flex justify-content-between
+                        align-items-center mt-3">
+
+                <span class="text-muted">
+                    Strona @ViewModel.PageNumber
+                    z @ViewModel.TotalPages
+                </span>
+
+                <div class="d-flex gap-2">
+
+                    <button class="btn btn-outline-secondary"
+                            disabled="@(!ViewModel.HasPreviousPage ||
+                                        ViewModel.IsLoading)"
+                            @onclick="ViewModel.PreviousPageAsync">
+                        Poprzednia
+                    </button>
+
+                    <button class="btn btn-outline-secondary"
+                            disabled="@(!ViewModel.HasNextPage ||
+                                        ViewModel.IsLoading)"
+                            @onclick="ViewModel.NextPageAsync">
+                        Następna
+                    </button>
+
+                </div>
+
+            </div>
+        }
+
+    </div>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.LoadAsync();
+    }
+
+    private static string FormatTime(TimeSpan? time)
+    {
+        if (!time.HasValue)
+            return "-";
+
+        return $"{(int)time.Value.TotalHours:00}:" +
+               $"{time.Value.Minutes:00}";
+    }
+
+    private static string GetStatusName(string status)
+    {
+        return status switch
+        {
+            "Scheduled" => "Zaplanowany",
+            "InProgress" => "W trakcie",
+            "Completed" => "Zakończony",
+            "Cancelled" => "Anulowany",
+            _ => status
+        };
+    }
+
+    private static string GetStatusClass(string status)
+    {
+        return status switch
+        {
+            "Scheduled" => "badge bg-primary",
+            "InProgress" => "badge bg-warning text-dark",
+            "Completed" => "badge bg-success",
+            "Cancelled" => "badge bg-danger",
+            _ => "badge bg-secondary"
+        };
+    }
+}
