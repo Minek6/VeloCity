@@ -128,7 +128,6 @@ public static class TripAssignmentValidator
             .Where(t =>
                 t.IsActive &&
                 t.Status != TripStatus.Cancelled &&
-                t.ScheduledTripId != null &&
                 t.Date >= fromDate &&
                 t.Date <= toDate &&
                 (t.VehicleId == vehicleId ||
@@ -141,14 +140,12 @@ public static class TripAssignmentValidator
         }
 
         var assignedTrips = await query
-            .Include(t => t.ScheduledTrip!)
-                .ThenInclude(st => st.StopTimes)
+            .Include(t => t.PlannedStopTimes)
             .ToListAsync(ct);
 
         foreach (var assignedTrip in assignedTrips)
         {
-            var times =
-                assignedTrip.ScheduledTrip!.StopTimes;
+            var times = assignedTrip.PlannedStopTimes;
 
             if (times.Count < 2)
             {
@@ -160,12 +157,12 @@ public static class TripAssignmentValidator
             var assignedStart =
                 TicketJourneyTime.GetJourneyTime(
                     assignedTrip.Date,
-                    times.Min(st => st.DepartureTime));
+                    times.Min(st => st.PlannedDepartureTime));
 
             var assignedEnd =
                 TicketJourneyTime.GetJourneyTime(
                     assignedTrip.Date,
-                    times.Max(st => st.ArrivalTime));
+                    times.Max(st => st.PlannedArrivalTime));
 
             var overlaps =
                 startAt < assignedEnd &&

@@ -28,12 +28,11 @@ public class ChangeTripStatusHandler(
             var trip = await context.Trips
                 .Include(t => t.Vehicle)
                 .Include(t => t.Driver)
-                .Include(t => t.ScheduledTrip!)
-                    .ThenInclude(st => st.StopTimes)
-                .Include(t => t.ScheduledTrip!)
+                .Include(t => t.PlannedStopTimes)
+                .Include(t => t.ScheduledTrip)
                     .ThenInclude(st => st.Route)
                         .ThenInclude(r => r.Line)
-                .Include(t => t.ScheduledTrip!)
+                .Include(t => t.ScheduledTrip)
                     .ThenInclude(st => st.ServiceCalendar)
                         .ThenInclude(sc => sc.Exceptions)
                 .FirstOrDefaultAsync(
@@ -182,12 +181,6 @@ public class ChangeTripStatusHandler(
         Trip trip,
         CancellationToken ct)
     {
-        if (trip.ScheduledTrip is null)
-        {
-            throw new ConflictException(
-                "Brak powiązania z planowanym kursem.");
-        }
-
         if (!trip.Vehicle.IsActive ||
             !trip.Driver.IsActive ||
             trip.Driver.Role != UserRole.Driver)
@@ -212,7 +205,7 @@ public class ChangeTripStatusHandler(
                 "Kurs nie obowiązuje w wybranym dniu.");
         }
 
-        var times = scheduledTrip.StopTimes;
+        var times = trip.PlannedStopTimes;
 
         if (times.Count < 2)
         {
@@ -222,11 +215,11 @@ public class ChangeTripStatusHandler(
 
         var plannedStart = TicketJourneyTime.GetJourneyTime(
             trip.Date,
-            times.Min(t => t.DepartureTime));
+            times.Min(t => t.PlannedDepartureTime));
 
         var plannedEnd = TicketJourneyTime.GetJourneyTime(
             trip.Date,
-            times.Max(t => t.ArrivalTime));
+            times.Max(t => t.PlannedArrivalTime));
 
         var now = TicketJourneyTime.GetWarsawNow();
 

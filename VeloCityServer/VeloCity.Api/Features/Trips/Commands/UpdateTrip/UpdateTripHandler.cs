@@ -38,16 +38,9 @@ public class UpdateTripHandler(ApplicationDbContext context)
                     "zaplanowane realizacje kursów.");
             }
 
-            if (!trip.ScheduledTripId.HasValue)
-            {
-                throw new ConflictException(
-                    "Realizacja nie jest powiązana " +
-                    "z planowanym kursem.");
-            }
-
             await TripAssignmentValidator.ValidateAsync(
                 context,
-                trip.ScheduledTripId.Value,
+                trip.ScheduledTripId,
                 request.VehicleId,
                 request.DriverId,
                 trip.Date,

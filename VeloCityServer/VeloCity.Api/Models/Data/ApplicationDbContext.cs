@@ -22,6 +22,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<ScheduledStopTime> ScheduledStopTimes => Set<ScheduledStopTime>();
     public DbSet<BalanceAdjustment> BalanceAdjustments => Set<BalanceAdjustment>();
     public DbSet<TicketValidityAdjustment> TicketValidityAdjustments => Set<TicketValidityAdjustment>();
+    public DbSet<TripPlannedStopTime> TripPlannedStopTimes => Set<TripPlannedStopTime>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -205,6 +206,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.HasOne(t => t.ScheduledTrip)
                 .WithMany(st => st.Trips)
                 .HasForeignKey(t => t.ScheduledTripId)
+                .IsRequired()
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(t => new
@@ -238,6 +240,33 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 h.TripId,
                 h.ChangedAt
             });
+        });
+
+        modelBuilder.Entity<TripPlannedStopTime>(entity =>
+        {
+            entity.HasKey(t => t.Id);
+
+            entity.HasOne(t => t.Trip)
+                .WithMany(t => t.PlannedStopTimes)
+                .HasForeignKey(t => t.TripId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(t => t.RouteStop)
+                .WithMany()
+                .HasForeignKey(t => t.RouteStopId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(t => new
+            {
+                t.TripId,
+                t.RouteStopId
+            }).IsUnique();
+
+            entity.HasIndex(t => new
+            {
+                t.TripId,
+                t.Sequence
+            }).IsUnique();
         });
 
         modelBuilder.Entity<TicketValidityAdjustment>(entity =>

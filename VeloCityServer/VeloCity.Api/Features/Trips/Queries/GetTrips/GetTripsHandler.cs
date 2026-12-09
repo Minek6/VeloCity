@@ -25,17 +25,17 @@ public class GetTripsHandler(ApplicationDbContext context)
                 .ToLowerInvariant();
 
             query = query.Where(t =>
-                t.Line.Name.ToLower().Contains(term) ||
+                t.ScheduledTrip.Route.Line.Name
+                    .ToLower().Contains(term) ||
 
-                t.Vehicle.SideNumber.ToLower()
-                    .Contains(term) ||
+                t.Vehicle.SideNumber
+                    .ToLower().Contains(term) ||
 
                 (t.Driver.Name + " " + t.Driver.Surname)
                     .ToLower().Contains(term) ||
 
-                (t.ScheduledTrip != null &&
-                 t.ScheduledTrip.Route.Name.ToLower()
-                    .Contains(term))
+                t.ScheduledTrip.Route.Name
+                    .ToLower().Contains(term)
             );
         }
 
@@ -48,7 +48,7 @@ public class GetTripsHandler(ApplicationDbContext context)
         if (request.LineId.HasValue)
         {
             query = query.Where(t =>
-                t.LineId == request.LineId.Value);
+                t.ScheduledTrip.Route.LineId == request.LineId.Value);
         }
 
         if (request.VehicleId.HasValue)

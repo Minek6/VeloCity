@@ -199,7 +199,7 @@ public class UpdateScheduledTripHandler(
         }
 
         // Sprawdzenie wszystkich powiązanych realizacji.
-        await ValidateRealizationsAsync(
+        await UpdateRealizationsAsync(
             trip,
             calendar,
             request,
@@ -246,7 +246,7 @@ public class UpdateScheduledTripHandler(
         trip.ServiceCalendarId = request.ServiceCalendarId;
     }
 
-        private async Task ValidateRealizationsAsync(
+    private async Task UpdateRealizationsAsync(
         ScheduledTrip scheduledTrip,
         ServiceCalendar calendar,
         UpdateScheduledTripCommand request,
@@ -256,9 +256,9 @@ public class UpdateScheduledTripHandler(
         CancellationToken ct)
     {
         var realizations = await context.Trips
-            .AsNoTracking()
             .Include(t => t.Vehicle)
             .Include(t => t.Driver)
+            .Include(t => t.PlannedStopTimes)
             .Where(t => t.ScheduledTripId == scheduledTrip.Id)
             .ToListAsync(ct);
 
@@ -277,9 +277,21 @@ public class UpdateScheduledTripHandler(
                 "Nieprawidłowa długość kursu.");
         }
 
+        var newTimes = request.StopTimes
+            .ToDictionary(st => st.RouteStopId);
+
+        var realizationsToUpdate = new List<Trip>();
+
         foreach (var realization in realizations)
         {
-            // Ochrona kalendarza realizacji.
+            // Historyczne realizacje pozostają bez zmian.
+            if (realization.Status == TripStatus.Completed ||
+                realization.Status == TripStatus.Cancelled)
+            {
+                continue;
+            }
+
+            // Ochrona kalendarza aktywnych realizacji.
             if (calendarChanged &&
                 !ServiceCalendarHelper.IsOperating(
                     calendar, realization.Date))
@@ -292,16 +304,21 @@ public class UpdateScheduledTripHandler(
             if (!timesChanged)
                 continue;
 
-            // Ochrona rozpoczętych i zakończonych kursów.
+            // Blokada zmiany godzin rozpoczętej realizacji.
             if (realization.Status == TripStatus.InProgress ||
-                realization.Status == TripStatus.Completed ||
                 realization.ActualStartAt.HasValue ||
                 realization.ActualEndAt.HasValue)
             {
                 throw new ConflictException(
-                    "Nie można zmienić godzin. " +
-                    $"Realizacja #{realization.Id} została " +
-                    "już rozpoczęta lub zakończona.");
+                    $"Realizacja #{realization.Id} " +
+                    "została już rozpoczęta.");
+            }
+
+            if (!realization.IsActive ||
+                realization.Status != TripStatus.Scheduled)
+            {
+                throw new ConflictException(
+                    "Realizacja posiada nieprawidłowy status.");
             }
 
             if (realization.Date >
@@ -311,53 +328,37 @@ public class UpdateScheduledTripHandler(
                     "Nieprawidłowa data realizacji.");
             }
 
-            var newStartAt =
-                TicketJourneyTime.GetJourneyTime(
-                    realization.Date,
-                    newDeparture);
+            if (realization.PlannedStopTimes.Count < 2 ||
+                realization.PlannedStopTimes.Count != newTimes.Count ||
+                realization.PlannedStopTimes.Any(st =>
+                    !newTimes.ContainsKey(st.RouteStopId)))
+            {
+                throw new ConflictException(
+                    $"Realizacja #{realization.Id} posiada " +
+                    "niekompletny rozkład.");
+            }
 
-            var newEndAt =
-                TicketJourneyTime.GetJourneyTime(
-                    realization.Date,
-                    newArrival);
+            var oldStartAt = TicketJourneyTime.GetJourneyTime(
+                realization.Date,
+                realization.PlannedStopTimes.Min(
+                    st => st.PlannedDepartureTime));
 
-            // Nowe godziny nie mogą przypadać w przeszłości.
+            // Nie zmieniamy przeterminowanych realizacji.
+            if (oldStartAt <= now)
+            {
+                throw new ConflictException(
+                    $"Realizacja #{realization.Id} jest przeterminowana. " +
+                    "Najpierw rozstrzygnij jej status.");
+            }
+
+            var newStartAt = TicketJourneyTime.GetJourneyTime(
+                realization.Date, newDeparture);
+
             if (newStartAt <= now)
             {
                 throw new ConflictException(
-                    $"Nowa godzina rozpoczęcia realizacji " +
-                    $"#{realization.Id} przypada w przeszłości.");
-            }
-
-            if (realization.Status == TripStatus.Cancelled)
-            {
-                if (scheduledTrip.StopTimes.Count == 0)
-                {
-                    throw new ConflictException(
-                        "Brak historycznych godzin kursu.");
-                }
-
-                var oldStartAt =
-                    TicketJourneyTime.GetJourneyTime(
-                        realization.Date,
-                        scheduledTrip.StopTimes.Min(
-                            st => st.DepartureTime));
-
-                if (oldStartAt <= now)
-                {
-                    throw new ConflictException(
-                        "Nie można zmieniać godzin " +
-                        "historycznej odwołanej realizacji.");
-                }
-
-                continue;
-            }
-
-            if (!realization.IsActive ||
-                realization.Status != TripStatus.Scheduled)
-            {
-                throw new ConflictException(
-                    "Realizacja posiada nieprawidłowy status.");
+                    $"Nowa godzina realizacji #{realization.Id} " +
+                    "przypada w przeszłości.");
             }
 
             if (!realization.Vehicle.IsActive ||
@@ -376,20 +377,51 @@ public class UpdateScheduledTripHandler(
                     "Kurs nie obowiązuje w dniu realizacji.");
             }
 
+            realizationsToUpdate.Add(realization);
+        }
+
+        var updatedTripIds = realizationsToUpdate
+            .Select(t => t.Id)
+            .ToHashSet();
+
+        // Najpierw sprawdzamy wszystkie konflikty.
+        foreach (var realization in realizationsToUpdate)
+        {
+            var newStartAt = TicketJourneyTime.GetJourneyTime(
+                realization.Date, newDeparture);
+
+            var newEndAt = TicketJourneyTime.GetJourneyTime(
+                realization.Date, newArrival);
+
             await ValidateAssignmentConflictsAsync(
                 realization,
-                scheduledTrip.Id,
+                updatedTripIds,
                 newDeparture,
                 newArrival,
                 newStartAt,
                 newEndAt,
                 ct);
         }
+
+        // Dopiero po poprawnej walidacji aktualizujemy godziny.
+        foreach (var realization in realizationsToUpdate)
+        {
+            foreach (var plannedTime in realization.PlannedStopTimes)
+            {
+                var newTime = newTimes[plannedTime.RouteStopId];
+
+                plannedTime.PlannedArrivalTime =
+                    newTime.ArrivalTime;
+
+                plannedTime.PlannedDepartureTime =
+                    newTime.DepartureTime;
+            }
+        }
     }
 
     private async Task ValidateAssignmentConflictsAsync(
         Trip realization,
-        int scheduledTripId,
+        HashSet<int> updatedTripIds,
         TimeSpan newDeparture,
         TimeSpan newArrival,
         DateTime newStartAt,
@@ -408,19 +440,17 @@ public class UpdateScheduledTripHandler(
 
         var otherTrips = await context.Trips
             .AsNoTracking()
-            .Include(t => t.ScheduledTrip!)
-                .ThenInclude(st => st.StopTimes)
+            .Include(t => t.PlannedStopTimes)
             .Where(t =>
                 t.Id != realization.Id &&
                 t.IsActive &&
                 t.Status != TripStatus.Cancelled &&
-                t.ScheduledTripId != null &&
 
                 t.Date >= fromDate &&
                 t.Date <= toDate &&
 
                 (t.VehicleId == realization.VehicleId ||
-                 t.DriverId == realization.DriverId))
+                t.DriverId == realization.DriverId))
             .ToListAsync(ct);
 
         foreach (var other in otherTrips)
@@ -428,16 +458,16 @@ public class UpdateScheduledTripHandler(
             TimeSpan departure;
             TimeSpan arrival;
 
-            if (other.ScheduledTripId == scheduledTripId)
+            if (updatedTripIds.Contains(other.Id))
             {
-                // Inna realizacja tego samego rozkładu
-                // również otrzyma nowe godziny.
+                // Realizacja również otrzyma nowy rozkład.
                 departure = newDeparture;
                 arrival = newArrival;
             }
             else
             {
-                var times = other.ScheduledTrip!.StopTimes;
+                // Korzystamy z zapisanych godzin realizacji.
+                var times = other.PlannedStopTimes;
 
                 if (times.Count < 2)
                 {
@@ -446,8 +476,11 @@ public class UpdateScheduledTripHandler(
                         "niekompletny rozkład.");
                 }
 
-                departure = times.Min(st => st.DepartureTime);
-                arrival = times.Max(st => st.ArrivalTime);
+                departure = times.Min(
+                    st => st.PlannedDepartureTime);
+
+                arrival = times.Max(
+                    st => st.PlannedArrivalTime);
             }
 
             if (departure < TimeSpan.Zero ||
@@ -478,14 +511,14 @@ public class UpdateScheduledTripHandler(
             if (other.VehicleId == realization.VehicleId)
             {
                 throw new ConflictException(
-                    $"Zmiana godzin powoduje konflikt pojazdu. " +
+                    "Zmiana godzin powoduje konflikt pojazdu. " +
                     $"Realizacje #{realization.Id} i #{other.Id}.");
             }
 
             if (other.DriverId == realization.DriverId)
             {
                 throw new ConflictException(
-                    $"Zmiana godzin powoduje konflikt kierowcy. " +
+                    "Zmiana godzin powoduje konflikt kierowcy. " +
                     $"Realizacje #{realization.Id} i #{other.Id}.");
             }
         }

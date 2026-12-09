@@ -47,13 +47,29 @@ public class CreateTripHandler(ApplicationDbContext context)
             var trip = new Trip
             {
                 ScheduledTripId = scheduledTrip.Id,
-                LineId = scheduledTrip.Route.LineId,
                 VehicleId = request.VehicleId,
                 DriverId = request.DriverId,
                 Date = request.Date,
                 Status = TripStatus.Scheduled,
                 IsActive = true
             };
+
+            var stopTimes = scheduledTrip.StopTimes
+                .ToDictionary(st => st.RouteStopId);
+
+            foreach (var routeStop in scheduledTrip.Route.RouteStops
+                .OrderBy(rs => rs.Sequence))
+            {
+                var stopTime = stopTimes[routeStop.Id];
+
+                trip.PlannedStopTimes.Add(new TripPlannedStopTime
+                {
+                    RouteStopId = routeStop.Id,
+                    Sequence = routeStop.Sequence,
+                    PlannedArrivalTime = stopTime.ArrivalTime,
+                    PlannedDepartureTime = stopTime.DepartureTime
+                });
+            }
 
             trip.StatusHistory.Add(new TripStatusHistory
             {

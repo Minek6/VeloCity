@@ -6,9 +6,7 @@ public class Trip
 {
     public int Id { get; set; }
 
-    public int? ScheduledTripId { get; set; }
-
-    public int LineId { get; set; }
+    public int ScheduledTripId { get; set; }
 
     public int VehicleId { get; set; }
 
@@ -24,9 +22,7 @@ public class Trip
 
     public DateTime? ActualEndAt { get; set; }
 
-    public virtual ScheduledTrip? ScheduledTrip { get; set; }
-
-    public virtual Line Line { get; set; } = null!;
+    public virtual ScheduledTrip ScheduledTrip { get; set; } = null!;
 
     public virtual Vehicle Vehicle { get; set; } = null!;
 
@@ -34,4 +30,7 @@ public class Trip
 
     public virtual ICollection<TripStatusHistory> StatusHistory
         { get; set; } = new List<TripStatusHistory>();
+
+    public virtual ICollection<TripPlannedStopTime> PlannedStopTimes
+        { get; set; } = new List<TripPlannedStopTime>();
 }

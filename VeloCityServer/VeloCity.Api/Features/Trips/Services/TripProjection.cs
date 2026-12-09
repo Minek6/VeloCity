@@ -11,16 +11,12 @@ public static class TripProjection
         return query.Select(t => new TripDto(
             t.Id,
             t.ScheduledTripId,
-            t.LineId,
-            t.Line.Name,
 
-            t.ScheduledTrip != null
-                ? t.ScheduledTrip.RouteId
-                : null,
+            t.ScheduledTrip.Route.LineId,
+            t.ScheduledTrip.Route.Line.Name,
 
-            t.ScheduledTrip != null
-                ? t.ScheduledTrip.Route.Name
-                : null,
+            t.ScheduledTrip.RouteId,
+            t.ScheduledTrip.Route.Name,
 
             t.VehicleId,
             t.Vehicle.SideNumber,
@@ -32,17 +28,13 @@ public static class TripProjection
             t.Status.ToString(),
             t.IsActive,
 
-            t.ScheduledTrip != null
-                ? t.ScheduledTrip.StopTimes
-                    .Select(st => (TimeSpan?)st.DepartureTime)
-                    .Min()
-                : null,
+            t.PlannedStopTimes
+                .Select(st => (TimeSpan?)st.PlannedDepartureTime)
+                .Min(),
 
-            t.ScheduledTrip != null
-                ? t.ScheduledTrip.StopTimes
-                    .Select(st => (TimeSpan?)st.ArrivalTime)
-                    .Max()
-                : null,
+            t.PlannedStopTimes
+                .Select(st => (TimeSpan?)st.PlannedArrivalTime)
+                .Max(),
 
             t.ActualStartAt,
             t.ActualEndAt
