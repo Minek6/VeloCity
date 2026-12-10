@@ -126,4 +126,16 @@ public sealed class ScheduledTripsApiService(
                 response.StatusCode);
         }
     }
+
+    public async Task<List<ScheduledTripListItemDto>> GetForDateAsync(DateOnly date)
+    {
+        using var client =
+            await apiClientFactory.CreateAsync();
+
+        return await client.GetFromJsonAsync<
+            List<ScheduledTripListItemDto>>(
+                $"scheduled-trips?date={date:yyyy-MM-dd}")
+            ?? throw new InvalidOperationException(
+                "API nie zwróciło listy kursów.");
+    }
 }

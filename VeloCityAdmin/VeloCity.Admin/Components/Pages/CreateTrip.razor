@@ -1,0 +1,237 @@
+@page "/trips/create"
+
+@using Microsoft.AspNetCore.Authorization
+@using VeloCity.Admin.ViewModels
+
+@attribute [Authorize(Policy = "AdminOnly")]
+
+@inject TripCreateViewModel ViewModel
+
+<PageTitle>Nowa realizacja - VeloCity Admin</PageTitle>
+
+<div class="mb-4">
+    <h2 class="fw-bold">Nowa realizacja kursu</h2>
+
+    <p class="text-muted">
+        Przydziel pojazd i kierowcę do planowanego kursu.
+    </p>
+
+    <a href="/trips"
+       class="btn btn-outline-secondary">
+        ← Powrót do realizacji
+    </a>
+</div>
+
+@if (ViewModel.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ErrorMessage
+    </div>
+}
+
+@if (ViewModel.CreatedTripId.HasValue)
+{
+    <div class="alert alert-success">
+        Utworzono realizację kursu
+        #@ViewModel.CreatedTripId.
+    </div>
+
+    <a href="@($"/trips/{ViewModel.CreatedTripId.Value}")" class="btn btn-primary">
+        Zobacz szczegóły realizacji
+    </a>
+}
+else
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+
+            <fieldset disabled="@ViewModel.IsBusy">
+
+                <div class="row g-3">
+
+                    <div class="col-md-4">
+                        <label class="form-label">
+                            Data realizacji
+                        </label>
+
+                        <InputDate
+                            class="form-control"
+                            @bind-Value="ViewModel.Date"
+                            @bind-Value:after="ViewModel.ReloadCoursesAsync" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">
+                            Linia
+                        </label>
+
+                        <select class="form-select"
+                                @bind="ViewModel.SelectedLineId"
+                                @bind:after="ViewModel.OnLineChanged">
+
+                            <option value="0">
+                                Wybierz linię
+                            </option>
+
+                            @foreach (var line in ViewModel.Lines)
+                            {
+                                <option value="@line.LineId">
+                                    @line.LineName
+                                </option>
+                            }
+
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">
+                            Wariant trasy
+                        </label>
+
+                        <select class="form-select"
+                                @bind="ViewModel.SelectedRouteId"
+                                @bind:after="ViewModel.OnRouteChanged"
+                                disabled="@(ViewModel.SelectedLineId == 0)">
+
+                            <option value="0">
+                                Wybierz wariant
+                            </option>
+
+                            @foreach (var route in ViewModel.Routes)
+                            {
+                                <option value="@route.RouteId">
+                                    @route.RouteName
+                                </option>
+                            }
+
+                        </select>
+                    </div>
+
+                    <div class="col-md-12">
+                        <label class="form-label">
+                            Planowany kurs
+                        </label>
+
+                        <select class="form-select"
+                                @bind="ViewModel.SelectedTripId"
+                                disabled="@(ViewModel.SelectedRouteId == 0)">
+
+                            <option value="0">
+                                Wybierz kurs
+                            </option>
+
+                            @foreach (var trip in ViewModel.AvailableTrips)
+                            {
+                                <option value="@trip.Id">
+                                    @FormatTime(trip.DepartureTime)
+                                    –
+                                    @FormatTime(trip.ArrivalTime)
+                                    | @trip.FirstStopName
+                                    → @trip.LastStopName
+                                    (#@trip.Id)
+                                </option>
+                            }
+
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">
+                            Pojazd
+                        </label>
+
+                        <select class="form-select"
+                                @bind="ViewModel.SelectedVehicleId">
+
+                            <option value="0">
+                                Wybierz pojazd
+                            </option>
+
+                            @foreach (var vehicle in ViewModel.Vehicles)
+                            {
+                                <option value="@vehicle.Id">
+                                    @vehicle.SideNumber
+                                    – @vehicle.Model
+                                </option>
+                            }
+
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">
+                            Kierowca
+                        </label>
+
+                        <select class="form-select"
+                                @bind="ViewModel.SelectedDriverId">
+
+                            <option value="0">
+                                Wybierz kierowcę
+                            </option>
+
+                            @foreach (var driver in ViewModel.Drivers)
+                            {
+                                <option value="@driver.Id">
+                                    @driver.Name @driver.Surname
+                                </option>
+                            }
+
+                        </select>
+                    </div>
+
+                </div>
+
+            </fieldset>
+
+            @if (ViewModel.IsLoading)
+            {
+                <p class="text-muted mt-3">
+                    Pobieranie danych...
+                </p>
+            }
+            else if (ViewModel.Courses.Count == 0 &&
+                     ViewModel.ErrorMessage is null)
+            {
+                <div class="alert alert-info mt-3">
+                    Brak dostępnych kursów w wybranym dniu.
+                </div>
+            }
+
+            <hr />
+
+            <div class="d-flex justify-content-end gap-2">
+
+                <a href="/trips"
+                   class="btn btn-outline-secondary">
+                    Anuluj
+                </a>
+
+                <button class="btn btn-primary"
+                        disabled="@(!ViewModel.CanSave)"
+                        @onclick="ViewModel.SaveAsync">
+
+                    @(ViewModel.IsSaving
+                        ? "Zapisywanie..."
+                        : "Zapisz realizację")
+
+                </button>
+
+            </div>
+
+        </div>
+    </div>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await ViewModel.InitializeAsync();
+    }
+
+    private static string FormatTime(TimeSpan time)
+    {
+        return $"{(int)time.TotalHours:00}:" +
+               $"{time.Minutes:00}";
+    }
+}

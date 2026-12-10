@@ -10,13 +10,23 @@
 
 <PageTitle>Realizacje kursów - VeloCity Admin</PageTitle>
 
-<div class="mb-4">
-    <h2 class="fw-bold">Realizacje kursów</h2>
+<div class="d-flex justify-content-between
+            align-items-center mb-4">
 
-    <p class="text-muted">
-        Zarządzanie realizacjami kursów,
-        przydziałami pojazdów i kierowców
-    </p>
+    <div>
+        <h2 class="fw-bold">Realizacje kursów</h2>
+
+        <p class="text-muted">
+            Zarządzanie realizacjami kursów,
+            przydziałami pojazdów i kierowców
+        </p>
+    </div>
+
+    <a href="/trips/create"
+       class="btn btn-primary">
+        + Dodaj realizację
+    </a>
+
 </div>
 
 @if (ViewModel.ErrorMessage is not null)
@@ -131,6 +141,7 @@
                             <th>Odjazd</th>
                             <th>Przyjazd</th>
                             <th>Status</th>
+                            <th>Akcje</th>
                         </tr>
                     </thead>
 
@@ -166,6 +177,12 @@
                                     <span class="@GetStatusClass(trip.Status)">
                                         @GetStatusName(trip.Status)
                                     </span>
+                                </td>
+                                <td>
+                                    <a href="@($"/trips/{trip.Id}")"
+                                    class="btn btn-sm btn-outline-primary">
+                                        Szczegóły
+                                    </a>
                                 </td>
                             </tr>
                         }

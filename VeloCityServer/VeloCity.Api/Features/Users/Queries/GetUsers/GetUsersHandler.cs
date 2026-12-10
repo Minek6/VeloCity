@@ -25,6 +25,12 @@ public class GetUsersHandler(ApplicationDbContext context)
             query = query.Where(u => u.IsActive == request.IsActive.Value);
         }
 
+        if (request.Role.HasValue)
+        {
+            query = query.Where(u =>
+                u.Role == request.Role.Value);
+        }
+
         query = request.IsDescending
             ? query.OrderByDescending(u => u.Surname)
             : query.OrderBy(u => u.Surname);

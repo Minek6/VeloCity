@@ -17,7 +17,8 @@ public sealed class UsersApiService(
         int pageSize = 10,
         string? search = null,
         bool? isActive = null,
-        string sortDirection = "asc")
+        string sortDirection = "asc",
+        UserRole? role = null)
     {
         using var client = await apiClientFactory.CreateAsync();
 
@@ -38,6 +39,11 @@ public sealed class UsersApiService(
         {
             query.Add(
                 $"IsActive={isActive.Value.ToString().ToLowerInvariant()}");
+        }
+
+        if (role.HasValue)
+        {
+            query.Add($"Role={(int)role.Value}");
         }
 
         var url = $"Users?{string.Join("&", query)}";
@@ -193,6 +199,33 @@ public sealed class UsersApiService(
                     response.StatusCode);
             }
 
+    }
+
+    public async Task<List<UserDto>> GetActiveDriversAsync()
+    {
+        var drivers = new List<UserDto>();
+        var page = 1;
+
+        while (true)
+        {
+            var result = await GetUsersAsync(
+                pageNumber: page,
+                pageSize: 100,
+                isActive: true,
+                role: UserRole.Driver);
+
+            drivers.AddRange(result.Items);
+
+            if (!result.HasNextPage)
+                break;
+
+            page++;
+        }
+
+        return drivers
+            .OrderBy(u => u.Surname)
+            .ThenBy(u => u.Name)
+            .ToList();
     }
 
 }

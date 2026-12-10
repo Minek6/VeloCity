@@ -1,0 +1,12 @@
+namespace VeloCity.Admin.Models.Dto;
+
+public record TripPlannedStopTimeDto(
+    int Id,
+    int TripId,
+    int RouteStopId,
+    int StopId,
+    string StopName,
+    int Sequence,
+    TimeSpan PlannedArrivalTime,
+    TimeSpan PlannedDepartureTime
+);

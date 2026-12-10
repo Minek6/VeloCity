@@ -1,0 +1,603 @@
+@page "/trips/{Id:int}"
+
+@using Microsoft.AspNetCore.Authorization
+@using VeloCity.Admin.ViewModels
+@using VeloCity.Admin.Models.Enums
+
+@attribute [Authorize(Policy = "AdminOnly")]
+
+@inject TripDetailsViewModel ViewModel
+
+<PageTitle>Szczegóły realizacji - VeloCity Admin</PageTitle>
+
+<div class="mb-4">
+    <a href="/trips"
+       class="btn btn-outline-secondary mb-3">
+        ← Powrót do realizacji
+    </a>
+
+    <h2 class="fw-bold">
+        Realizacja #@Id
+    </h2>
+
+    <p class="text-muted">
+        Szczegóły realizacji kursu
+    </p>
+</div>
+
+@if (ViewModel.SuccessMessage is not null)
+{
+    <div class="alert alert-success">
+        @ViewModel.SuccessMessage
+    </div>
+}
+
+@if (ViewModel.ActionErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ActionErrorMessage
+    </div>
+}
+
+@if (ViewModel.IsLoading)
+{
+    <p>Ładowanie szczegółów realizacji...</p>
+}
+else if (ViewModel.ErrorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @ViewModel.ErrorMessage
+    </div>
+}
+else if (ViewModel.Trip is { } trip)
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+
+                    <h5 class="mb-3">
+                        Zarządzanie realizacją
+                    </h5>
+
+                    <div class="d-flex flex-wrap gap-2">
+
+                        @if (ViewModel.CanEditAssignment)
+                        {
+                            <button class="btn btn-outline-primary"
+                                    disabled="@(ViewModel.IsBusy ||
+                                                ViewModel.HasOpenForm)"
+                                    @onclick="ViewModel.OpenAssignmentFormAsync">
+
+                                Zmień pojazd i kierowcę
+
+                            </button>
+                        }
+
+                        @if (ViewModel.CanStart)
+                        {
+                            <button class="btn btn-success"
+                                    disabled="@(ViewModel.IsBusy ||
+                                                ViewModel.HasOpenForm)"
+                                    @onclick="() => ViewModel.OpenStatusConfirmation(
+                                        TripStatus.InProgress)">
+
+                                Rozpocznij kurs
+
+                            </button>
+                        }
+
+                        @if (ViewModel.CanComplete)
+                        {
+                            <button class="btn btn-success"
+                                    disabled="@(ViewModel.IsBusy ||
+                                                ViewModel.HasOpenForm)"
+                                    @onclick="() => ViewModel.OpenStatusConfirmation(
+                                        TripStatus.Completed)">
+
+                                Zakończ kurs
+
+                            </button>
+                        }
+
+                        @if (ViewModel.CanCancel)
+                        {
+                            <button class="btn btn-outline-danger"
+                                    disabled="@(ViewModel.IsBusy ||
+                                                ViewModel.HasOpenForm)"
+                                    @onclick="() => ViewModel.OpenStatusConfirmation(
+                                        TripStatus.Cancelled)">
+
+                                Anuluj kurs
+
+                            </button>
+                        }
+
+                        @if (!ViewModel.CanEditAssignment &&
+                            !ViewModel.CanStart &&
+                            !ViewModel.CanComplete &&
+                            !ViewModel.CanCancel)
+                        {
+                            <span class="text-muted">
+                                Brak dostępnych operacji.
+                            </span>
+                        }
+
+                    </div>
+
+                    @if (ViewModel.IsLoadingAssignments)
+                    {
+                        <p class="text-muted mt-3">
+                            Pobieranie pojazdów i kierowców...
+                        </p>
+                    }
+
+                    @if (ViewModel.IsEditingAssignment)
+                    {
+                        <hr />
+
+                        <h6>Zmiana przydziału</h6>
+
+                        <fieldset disabled="@ViewModel.IsBusy">
+
+                            <div class="row g-3">
+
+                                <div class="col-md-6">
+
+                                    <label class="form-label">
+                                        Pojazd
+                                    </label>
+
+                                    <select class="form-select"
+                                            @bind="ViewModel.SelectedVehicleId">
+
+                                        <option value="0">
+                                            Wybierz pojazd
+                                        </option>
+
+                                        @foreach (var vehicle in ViewModel.Vehicles)
+                                        {
+                                            <option value="@vehicle.Id">
+                                                @vehicle.SideNumber
+                                                – @vehicle.Model
+                                            </option>
+                                        }
+
+                                    </select>
+
+                                </div>
+
+                                <div class="col-md-6">
+
+                                    <label class="form-label">
+                                        Kierowca
+                                    </label>
+
+                                    <select class="form-select"
+                                            @bind="ViewModel.SelectedDriverId">
+
+                                        <option value="0">
+                                            Wybierz kierowcę
+                                        </option>
+
+                                        @foreach (var driver in ViewModel.Drivers)
+                                        {
+                                            <option value="@driver.Id">
+                                                @driver.Name @driver.Surname
+                                            </option>
+                                        }
+
+                                    </select>
+
+                                </div>
+
+                            </div>
+
+                        </fieldset>
+
+                        <div class="d-flex justify-content-end gap-2 mt-3">
+
+                            <button class="btn btn-outline-secondary"
+                                    disabled="@ViewModel.IsBusy"
+                                    @onclick="ViewModel.CloseForms">
+
+                                Anuluj
+
+                            </button>
+
+                            <button class="btn btn-primary"
+                                    disabled="@(!ViewModel.CanSaveAssignment)"
+                                    @onclick="ViewModel.SaveAssignmentAsync">
+
+                                Zapisz przydział
+
+                            </button>
+
+                        </div>
+                    }
+
+                    @if (ViewModel.PendingStatus is TripStatus pendingStatus)
+                    {
+                        <hr />
+
+                        <h6>Potwierdzenie operacji</h6>
+
+                        @switch (pendingStatus)
+                        {
+                            case TripStatus.InProgress:
+
+                                <p>
+                                    Czy na pewno chcesz rozpocząć
+                                    realizację tego kursu?
+                                </p>
+
+                                <p class="text-muted small">
+                                    Kurs można rozpocząć najwcześniej
+                                    15 minut przed planowanym odjazdem.
+                                </p>
+
+                                break;
+
+                            case TripStatus.Completed:
+
+                                <p>
+                                    Czy na pewno chcesz zakończyć
+                                    realizację tego kursu?
+                                </p>
+
+                                break;
+
+                            case TripStatus.Cancelled:
+
+                                <div class="alert alert-warning">
+                                    Anulowanie kursu jest nieodwracalne.
+                                    Realizacja i jej historia pozostaną
+                                    w systemie.
+                                </div>
+
+                                <label class="form-label">
+                                    Powód anulowania
+                                </label>
+
+                                <textarea class="form-control"
+                                        rows="3"
+                                        maxlength="500"
+                                        disabled="@ViewModel.IsBusy"
+                                        @bind="ViewModel.CancelReason"
+                                        @bind:event="oninput"
+                                        placeholder="Podaj powód anulowania kursu...">
+                                </textarea>
+
+                                <div class="text-muted text-end small">
+                                    @ViewModel.CancelReason.Length / 500
+                                </div>
+
+                                break;
+                        }
+
+                        <div class="d-flex justify-content-end gap-2 mt-3">
+
+                            <button class="btn btn-outline-secondary"
+                                    disabled="@ViewModel.IsBusy"
+                                    @onclick="ViewModel.CloseForms">
+
+                                Wróć
+
+                            </button>
+
+                            <button class="@(pendingStatus == TripStatus.Cancelled
+                                        ? "btn btn-danger"
+                                        : "btn btn-success")"
+                                    disabled="@(!ViewModel.CanConfirmStatus)"
+                                    @onclick="ViewModel.ConfirmStatusAsync">
+
+                                @(ViewModel.IsSaving
+                                    ? "Zapisywanie..."
+                                    : "Potwierdź")
+
+                            </button>
+
+                        </div>
+                    }
+
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between
+                        align-items-center mb-3">
+
+                <h5 class="mb-0">
+                    Informacje podstawowe
+                </h5>
+
+                <span class="@GetStatusClass(trip.Status)">
+                    @GetStatusName(trip.Status)
+                </span>
+
+            </div>
+
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <div class="text-muted">Data realizacji</div>
+                    <strong>
+                        @trip.Date.ToString("dd.MM.yyyy")
+                    </strong>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="text-muted">Linia</div>
+                    <strong>@trip.LineName</strong>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="text-muted">Wariant trasy</div>
+                    <strong>@trip.RouteName</strong>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="text-muted">ID kursu wzorcowego</div>
+                    <strong>#@trip.ScheduledTripId</strong>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="text-muted">Pojazd</div>
+                    <strong>@trip.VehicleSideNumber</strong>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="text-muted">Kierowca</div>
+                    <strong>@trip.DriverName</strong>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted">
+                        Planowany odjazd
+                    </div>
+
+                    <h3 class="mt-2">
+                        @FormatTime(trip.PlannedDepartureTime)
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted">
+                        Planowany przyjazd
+                    </div>
+
+                    <h3 class="mt-2">
+                        @FormatTime(trip.PlannedArrivalTime)
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted">
+                        Rzeczywiste rozpoczęcie
+                    </div>
+
+                    <strong class="d-block mt-2">
+                        @FormatDateTime(trip.ActualStartAt)
+                    </strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted">
+                        Rzeczywiste zakończenie
+                    </div>
+
+                    <strong class="d-block mt-2">
+                        @FormatDateTime(trip.ActualEndAt)
+                    </strong>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+
+            <h5 class="mb-3">
+                Plan przejazdu
+                (@ViewModel.PlannedStopTimes.Count)
+            </h5>
+
+            @if (ViewModel.PlannedStopTimes.Count == 0)
+            {
+                <p class="text-muted">
+                    Brak zapisanych godzin przystanków.
+                </p>
+            }
+            else
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle">
+
+                        <thead>
+                            <tr>
+                                <th>Lp.</th>
+                                <th>Przystanek</th>
+                                <th>Planowany przyjazd</th>
+                                <th>Planowany odjazd</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var stop in
+                                ViewModel.PlannedStopTimes)
+                            {
+                                <tr>
+                                    <td>@(stop.Sequence + 1)</td>
+
+                                    <td>@stop.StopName</td>
+
+                                    <td>
+                                        @FormatTime(stop.PlannedArrivalTime)
+                                    </td>
+
+                                    <td>
+                                        @FormatTime(stop.PlannedDepartureTime)
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+
+                    </table>
+
+                </div>
+            }
+
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+
+            <h5 class="mb-3">
+                Historia zmian statusów
+            </h5>
+
+            @if (ViewModel.StatusHistory.Count == 0)
+            {
+                <p class="text-muted">
+                    Brak historii statusów.
+                </p>
+            }
+            else
+            {
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle">
+
+                        <thead>
+                            <tr>
+                                <th>Data i godzina</th>
+                                <th>Poprzedni status</th>
+                                <th>Nowy status</th>
+                                <th>Użytkownik</th>
+                                <th>Powód</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var history in ViewModel.StatusHistory)
+                            {
+                                <tr>
+                                    <td>
+                                        @FormatDateTime(history.ChangedAt)
+                                    </td>
+
+                                    <td>
+                                        @GetStatusName(history.PreviousStatus)
+                                    </td>
+
+                                    <td>
+                                        <span class="@GetStatusClass(history.NewStatus)">
+                                            @GetStatusName(history.NewStatus)
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        @(history.ChangedByUserName ?? "System")
+                                    </td>
+
+                                    <td>
+                                        @(history.Reason ?? "-")
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+
+                    </table>
+
+                </div>
+            }
+
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await ViewModel.LoadAsync(Id);
+    }
+
+    private static string FormatTime(TimeSpan? time)
+    {
+        if (!time.HasValue)
+            return "-";
+
+        return $"{(int)time.Value.TotalHours:00}:" +
+               $"{time.Value.Minutes:00}";
+    }
+
+    private static string FormatDateTime(DateTime? dateTime)
+    {
+        if (!dateTime.HasValue)
+            return "-";
+
+        var utc = dateTime.Value.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(
+                dateTime.Value, DateTimeKind.Utc)
+            : dateTime.Value.ToUniversalTime();
+
+        var local = TimeZoneInfo.ConvertTimeFromUtc(
+            utc,
+            TimeZoneInfo.FindSystemTimeZoneById(
+                "Europe/Warsaw"));
+
+        return local.ToString("dd.MM.yyyy HH:mm:ss");
+    }
+
+    private static string GetStatusName(string? status)
+    {
+        return status switch
+        {
+            "Scheduled" => "Zaplanowany",
+            "InProgress" => "W trakcie",
+            "Completed" => "Zakończony",
+            "Cancelled" => "Anulowany",
+            null => "-",
+            _ => status
+        };
+    }
+
+    private static string GetStatusClass(string status)
+    {
+        return status switch
+        {
+            "Scheduled" => "badge bg-primary",
+            "InProgress" => "badge bg-warning text-dark",
+            "Completed" => "badge bg-success",
+            "Cancelled" => "badge bg-danger",
+            _ => "badge bg-secondary"
+        };
+    }
+}
