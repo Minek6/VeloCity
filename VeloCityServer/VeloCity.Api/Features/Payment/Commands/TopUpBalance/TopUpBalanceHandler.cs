@@ -5,6 +5,7 @@ using VeloCity.Api.Common.Services.Currency;
 using VeloCity.Api.Features.Payment.Queries.GetPayment;
 using VeloCity.Api.Models.Data;
 using VeloCity.Api.Models.Enums;
+using Microsoft.EntityFrameworkCore;
 
 namespace VeloCity.Api.Features.Payment.Commands.TopUpBalance;
 
@@ -20,19 +21,32 @@ public class TopUpBalanceHandler(
         var userId = userContext.Id ??
                      throw new AppException("Missing user ID.",
                          401);
-        var user = await context.Users.FindAsync([
-                           userId
-                       ],
-                       ct) ??
-                   throw new NotFoundException("User",
-                       userId);
 
         var rate = await currencyService.GetExchangeRateAsync(request.Currency.ToString(),
             ct);
+        
         var amountInBaseCurrency = Math.Round(request.Amount * rate,
             2);
 
-        user.Balance += amountInBaseCurrency;
+        
+
+        await using var transaction =
+            await context.Database.BeginTransactionAsync(ct);
+
+        var updated = await context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(
+                    u => u.Balance,
+                    u => u.Balance + amountInBaseCurrency),
+                ct);
+
+        if (updated != 1)
+        {
+            throw new NotFoundException("User", userId);
+        }
+
+        
 
         var payment = new Models.Payment
         {
@@ -49,6 +63,7 @@ public class TopUpBalanceHandler(
 
         context.Payments.Add(payment);
         await context.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return new PaymentDto(
             payment.Id,

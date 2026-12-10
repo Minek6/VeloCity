@@ -11,6 +11,7 @@ using VeloCity.Api.Features.Trips.Queries.GetTrips;
 using VeloCity.Api.Features.Trips.Queries.GetTrip;
 using VeloCity.Api.Features.Trips.Queries.GetTripStatusHistory;
 using VeloCity.Api.Features.Trips.Queries.GetTripPlannedStopTimes;
+using VeloCity.Api.Features.Trips.Queries.GetMyTripDetails;
 using VeloCity.Api.Models.Enums;
 
 namespace VeloCity.Api.Controllers;
@@ -146,6 +147,24 @@ public class TripsController(IMediator mediator) : ControllerBase
             ct);
 
         return NoContent();
+    }
+
+    // DRIVER ONLY: get assigned trip details
+    [Authorize(Roles = nameof(UserRole.Driver))]
+    [HttpGet("my/{id:int}")]
+    [ProducesResponseType(
+        typeof(DriverTripDetailsDto),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetMyTripDetails(
+        int id,
+        CancellationToken ct)
+    {
+        var result = await mediator.Send(
+            new GetMyTripDetailsQuery(id),
+            ct);
+
+        return Ok(result);
     }
 
     //admin driver only: complete trip

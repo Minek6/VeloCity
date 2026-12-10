@@ -27,6 +27,8 @@ import type {
   ConnectionSearchResponse,
   StopArrivalDto,
   PassengerTripDetailsDto,
+  TripDto,
+  DriverTripDetailsDto,
 } from '../types';
 
 class ApiService {
@@ -368,6 +370,37 @@ async verifyTicketQr(token: string): Promise<VerifyQrResponse> {
       {method: 'GET'},
     );
   }
+
+  async getMyTripDetails(
+    tripId: number,
+  ): Promise<DriverTripDetailsDto> {
+    return await this.request<DriverTripDetailsDto>(
+      `/trips/my/${tripId}`,
+      {method: 'GET'},
+    );
+  }
+
+  async getMyTrips(): Promise<TripDto[]> {
+    return await this.request<TripDto[]>(
+      '/trips/my',
+      {method: 'GET'},
+    );
+  }
+
+  async startTrip(tripId: number): Promise<void> {
+    await this.request<void>(
+      `/trips/${tripId}/start`,
+      {method: 'POST'},
+    );
+  }
+
+  async completeTrip(tripId: number): Promise<void> {
+    await this.request<void>(
+      `/trips/${tripId}/complete`,
+      {method: 'POST'},
+    );
+  }
+
 }
 
 export default new ApiService();

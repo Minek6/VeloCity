@@ -137,7 +137,19 @@ public static class TicketDtoProjection
             context.Trips.Any(trip =>
                 trip.ScheduledTripId == t.ScheduledTripId &&
                 trip.Date == t.ServiceDate &&
-                trip.Status == TripStatus.Cancelled)
+                trip.Status == TripStatus.Cancelled),
+
+            // RefundAmount
+            context.TicketRefunds
+                .Where(r => r.TicketId == t.Id)
+                .Select(r => (decimal?)r.Amount)
+                .FirstOrDefault(),
+
+            // RefundedAt
+            context.TicketRefunds
+                .Where(r => r.TicketId == t.Id)
+                .Select(r => (DateTime?)r.RefundedAt)
+                .FirstOrDefault()
         ));
     }
 }

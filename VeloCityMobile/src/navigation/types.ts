@@ -18,11 +18,14 @@ export type RootStackParamList = {
   ValidateTicket: {ticketId: number};
 
   ConnectionDetails: {
-  scheduledTripId: number;
-  serviceDate: string;
-  connection?: SelectedConnection;
-  selectedRouteStopId?: number;
-};
+    scheduledTripId: number;
+    serviceDate: string;
+    connection?: SelectedConnection;
+    selectedRouteStopId?: number;
+  };
+  DriverTripDetails: {
+    tripId: number;
+  };
 };
 
 export type MainTabParamList = {

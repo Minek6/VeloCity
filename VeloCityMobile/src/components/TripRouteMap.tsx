@@ -19,8 +19,16 @@ import type {
   RouteGeometrySegmentDto,
 } from '../types/connections';
 
+type MapStop = Pick<
+  PassengerTripStopDto,
+  | 'routeStopId'
+  | 'stopName'
+  | 'latitude'
+  | 'longitude'
+>;
+
 type Props = {
-  stops: PassengerTripStopDto[];
+  stops: MapStop[];
   geometry?: RouteGeometryDto | null;
 };
 

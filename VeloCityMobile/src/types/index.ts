@@ -6,3 +6,4 @@ export * from './vehicle';
 export * from './map';
 export * from './ticketQr';
 export * from './connections';
+export * from './trip';

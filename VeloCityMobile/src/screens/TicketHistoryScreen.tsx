@@ -24,7 +24,9 @@ type TicketStatus =
   | 'purchased'
   | 'active'
   | 'expired'
-  | 'inactive';
+  | 'inactive'
+  | 'cancelled'
+  | 'refunded';
 
 type TicketFilter = 'all' | TicketStatus;
 
@@ -36,6 +38,8 @@ const FILTERS: {
   {label: 'Do aktywacji', value: 'purchased'},
   {label: 'Aktywne', value: 'active'},
   {label: 'Wygasłe', value: 'expired'},
+  {label: 'Anulowane', value: 'cancelled'},
+  {label: 'Zwrócone', value: 'refunded'},
 ];
 
 const STATUS_LABELS: Record<TicketStatus, string> = {
@@ -43,6 +47,8 @@ const STATUS_LABELS: Record<TicketStatus, string> = {
   active: 'Aktywny',
   expired: 'Wygasły',
   inactive: 'Nieaktywny',
+  cancelled: 'Anulowany',
+  refunded: 'Anulowany - zwrócono środki',
 };
 
 const STATUS_COLORS: Record<TicketStatus, string> = {
@@ -50,10 +56,20 @@ const STATUS_COLORS: Record<TicketStatus, string> = {
   active: '#16A34A',
   expired: '#64748B',
   inactive: '#64748B',
+  cancelled: '#DC2626',
+  refunded: '#DC2626',
 };
 
 function getTicketStatus(ticket: TicketDto): TicketStatus {
   const now = Date.now();
+
+  if (ticket.isRefunded) {
+    return 'refunded';
+  }
+
+  if (ticket.isTripCancelled) {
+    return 'cancelled';
+  }
 
   if (
     ticket.isExpired ||
@@ -221,6 +237,36 @@ const TicketHistoryScreen = () => {
         </Text>
 
         <TicketConnectionDetails ticket={item} />
+
+        {item.isRefunded && (
+          <View style={styles.refundContainer}>
+
+            <Text style={styles.refundTitle}>
+              Zwrócono środki do portfela
+            </Text>
+
+            {item.refundAmount != null && (
+              <Text style={styles.refundAmount}>
+                +{item.refundAmount.toFixed(2)} zł
+              </Text>
+            )}
+
+            {item.refundedAt && (
+              <Text style={styles.detail}>
+                Data zwrotu: {formatDate(item.refundedAt)}
+              </Text>
+            )}
+
+          </View>
+        )}
+
+        {item.isTripCancelled && !item.isRefunded && (
+          <View style={styles.cancelledContainer}>
+            <Text style={styles.cancelledText}>
+              Realizacja kursu została anulowana.
+            </Text>
+          </View>
+        )}
 
         <View style={styles.separator} />
 
@@ -485,6 +531,37 @@ const styles = StyleSheet.create({
     color: '#346699',
     fontWeight: '600',
     marginTop: 10,
+  },
+  refundContainer: {
+    backgroundColor: '#DCFCE7',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 8,
+  },
+
+  refundTitle: {
+    color: '#166534',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+
+  refundAmount: {
+    color: '#15803D',
+    fontSize: 22,
+    fontWeight: '700',
+    marginVertical: 6,
+  },
+
+  cancelledContainer: {
+    backgroundColor: '#FEE2E2',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 8,
+  },
+
+  cancelledText: {
+    color: '#B91C1C',
+    fontSize: 14,
   },
 });
 

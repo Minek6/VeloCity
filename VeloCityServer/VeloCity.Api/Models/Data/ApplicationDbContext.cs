@@ -23,6 +23,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<BalanceAdjustment> BalanceAdjustments => Set<BalanceAdjustment>();
     public DbSet<TicketValidityAdjustment> TicketValidityAdjustments => Set<TicketValidityAdjustment>();
     public DbSet<TripPlannedStopTime> TripPlannedStopTimes => Set<TripPlannedStopTime>();
+    public DbSet<TicketRefund> TicketRefunds => Set<TicketRefund>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -341,6 +342,41 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
             entity.Property(t => t.ServiceDate)
                 .HasColumnType("date");
+        });
+
+        modelBuilder.Entity<TicketRefund>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+
+            entity.Property(r => r.Amount)
+                .HasPrecision(18, 2);
+
+            entity.Property(r => r.BalanceBefore)
+                .HasPrecision(18, 2);
+
+            entity.Property(r => r.BalanceAfter)
+                .HasPrecision(18, 2);
+
+            entity.Property(r => r.RefundedAt)
+                .IsRequired();
+
+            entity.HasOne(r => r.Ticket)
+                .WithMany()
+                .HasForeignKey(r => r.TicketId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.Trip)
+                .WithMany()
+                .HasForeignKey(r => r.TripId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(r => r.TicketId)
+                .IsUnique();
+
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_TicketRefund_Amount",
+                "\"Amount\" >= 0"
+            ));
         });
 
         SeedUserData(modelBuilder);

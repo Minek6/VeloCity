@@ -529,6 +529,48 @@ namespace VeloCity.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("VeloCity.Api.Models.TicketRefund", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("BalanceAfter")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("BalanceBefore")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("RefundedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TicketId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TripId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TicketId")
+                        .IsUnique();
+
+                    b.HasIndex("TripId");
+
+                    b.ToTable("TicketRefunds", t =>
+                        {
+                            t.HasCheckConstraint("CK_TicketRefund_Amount", "\"Amount\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("VeloCity.Api.Models.TicketType", b =>
                 {
                     b.Property<int>("Id")
@@ -1245,6 +1287,25 @@ namespace VeloCity.Api.Migrations
                     b.Navigation("User");
 
                     b.Navigation("Vehicle");
+                });
+
+            modelBuilder.Entity("VeloCity.Api.Models.TicketRefund", b =>
+                {
+                    b.HasOne("VeloCity.Api.Models.Ticket", "Ticket")
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VeloCity.Api.Models.Trip", "Trip")
+                        .WithMany()
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Ticket");
+
+                    b.Navigation("Trip");
                 });
 
             modelBuilder.Entity("VeloCity.Api.Models.TicketValidityAdjustment", b =>

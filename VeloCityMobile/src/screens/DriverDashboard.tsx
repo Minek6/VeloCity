@@ -5,6 +5,7 @@ import apiService from '../api/apiService';
 import { Vehicle } from '../types';
 import { useCameraPermission} from 'react-native-vision-camera';
 import { Camera as CameraKitCamera } from 'react-native-camera-kit';
+import DriverTripsPanel from '../components/DriverTripsPanel';
 
 const DriverDashboard = ({ navigation }: any) => {
   const { user } = useAuthStore();
@@ -73,127 +74,7 @@ const DriverDashboard = ({ navigation }: any) => {
           <Text style={styles.welcomeText}>Cześć, {user?.name || 'Kierowco'}</Text>
         </View>
 
-        {/* --- STATUS ZMIANY --- */}
-        <View style={styles.statusBanner}>
-          <View style={[styles.statusDot, { backgroundColor: isDriving ? '#2ECC71' : '#F1C40F' }]} />
-          <Text style={styles.statusText}>
-            Status: {isDriving ? 'W TRASIE (KURS AKTYWNY)' : 'POSTÓJ / OCZEKIWANIE'}
-          </Text>
-        </View>
-
-        <View style={{marginVertical: 16}}>
-          <Text style={{fontSize: 18, fontWeight: 'bold', marginBottom: 12}}>
-            Wybierz pojazd
-          </Text>
-
-          <Pressable
-            disabled={isDriving}
-            onPress={() => setVehicleDropdownOpen(!vehicleDropdownOpen)}
-            style={{
-              padding: 14,
-              borderRadius: 10,
-              borderWidth: 1,
-              borderColor: '#cccccc',
-              backgroundColor: '#ffffff',
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}>
-            <Text style={{color: '#111827', fontSize: 16}}>
-              {selectedVehicleId !== null
-                ? (() => {
-                    const vehicle = vehicles.find(
-                      v => v.id === selectedVehicleId,
-                    );
-
-                    return vehicle
-                      ? `${vehicle.sideNumber} — ${vehicle.model}`
-                      : 'Wybierz pojazd';
-                  })()
-                : 'Wybierz pojazd'}
-            </Text>
-
-            <Text style={{color: '#111827'}}>
-              {vehicleDropdownOpen ? '▲' : '▼'}
-            </Text>
-          </Pressable>
-
-          {vehicleDropdownOpen && !isDriving && (
-            <ScrollView
-              nestedScrollEnabled
-              style={{
-                maxHeight: 240,
-                borderWidth: 1,
-                borderColor: '#cccccc',
-                borderRadius: 10,
-                backgroundColor: '#ffffff',
-                marginTop: 4,
-              }}>
-              {vehicles
-                .filter(vehicle => vehicle.isActive)
-                .map(vehicle => (
-                  <Pressable
-                    key={vehicle.id}
-                    onPress={() => {
-                      setSelectedVehicleId(vehicle.id);
-                      setVehicleDropdownOpen(false);
-                    }}
-                    style={{
-                      padding: 14,
-                      borderBottomWidth: 1,
-                      borderBottomColor: '#eeeeee',
-                      backgroundColor:
-                        selectedVehicleId === vehicle.id
-                          ? '#dbeafe'
-                          : '#ffffff',
-                    }}>
-                    <Text style={{color: '#111827', fontSize: 15}}>
-                      {vehicle.sideNumber} — {vehicle.model}
-                    </Text>
-                  </Pressable>
-                ))}
-            </ScrollView>
-          )}
-        </View>
-
-        {/* --- KARTA BIEŻĄCEGO KORSU --- */}
-        <View style={styles.routeCard}>
-          <Text style={styles.cardLabel}>PRZYPISANY KURS</Text>
-
-          <Text style={styles.lineText}>Linia 502</Text>
-
-          <View style={styles.routeRow}>
-            <Text style={styles.stationText}>Centrum</Text>
-            <Text style={styles.arrowText}>➔</Text>
-            <Text style={styles.stationText}>Plac Centralny</Text>
-          </View>
-
-          <View style={styles.divider} />
-
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Planowany odjazd:</Text>
-            <Text style={styles.infoValue}>16:45</Text>
-          </View>
-
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Pojazd:</Text>
-            <Text style={styles.infoValue}>
-              {selectedVehicle
-                ? `${selectedVehicle.sideNumber} — ${selectedVehicle.model}`
-                : 'Nie wybrano pojazdu'}
-            </Text>
-          </View>
-        </View>
-
-        {/* --- GŁÓWNY PRZYCISK AKCJI --- */}
-        <TouchableOpacity 
-          style={[styles.actionButton, isDriving ? styles.buttonStop : styles.buttonStart]} 
-          onPress={handleToggleRoute}
-        >
-          <Text style={styles.buttonText}>
-            {isDriving ? '🛑 Zakończ bieżący kurs' : '▶ Rozpocznij kurs'}
-          </Text>          
-        </TouchableOpacity>
+        <DriverTripsPanel />
         
         {/* --- SZYBKIE INFORMACJE O ZMIANIE --- */}
 
@@ -314,18 +195,6 @@ const DriverDashboard = ({ navigation }: any) => {
             </TouchableOpacity>
           </View>
         )}
-
-        <View style={styles.shiftSummary}>
-          <Text style={styles.summaryTitle}>Podsumowanie dzisiejszej zmiany</Text>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Czas pracy:</Text>
-            <Text style={styles.summaryValue}>3h 45m / 8h</Text>
-          </View>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Zrealizowane kursy:</Text>
-            <Text style={styles.summaryValue}>4 / 9</Text>
-          </View>
-        </View>
 
       </ScrollView>
     </SafeAreaView>

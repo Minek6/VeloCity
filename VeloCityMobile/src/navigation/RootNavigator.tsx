@@ -10,11 +10,13 @@ import { useAuthStore } from '../store/useAuthStore';
 import MainTabNavigator from './MainTabNavigator';
 import TicketHistoryScreen from '../screens/TicketHistoryScreen';
 import ConnectionDetailsScreen from '../screens/ConnectionDetailsScreen';
+import DriverTripDetailsScreen from '../screens/DriverTripDetailsScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function RootNavigator(): React.JSX.Element {
   const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
+  const role = useAuthStore(state => state.user?.role,);
   return (
     
     <NavigationContainer>
@@ -25,6 +27,17 @@ function RootNavigator(): React.JSX.Element {
             <Stack.Screen name="PurchaseTicket" component={PurchaseTicketScreen} />
             <Stack.Screen name="TicketHistory" component={TicketHistoryScreen} />
             <Stack.Screen name="ConnectionDetails" component={ConnectionDetailsScreen} />
+            {role === 'Driver' && (
+              <Stack.Screen
+                name="DriverTripDetails"
+                component={DriverTripDetailsScreen}
+                options={{
+                  headerShown: true,
+                  title: 'Szczegóły realizacji',
+                  headerTintColor: '#346699',
+                }}
+              />
+            )}
           </>
          ) : (
           <>

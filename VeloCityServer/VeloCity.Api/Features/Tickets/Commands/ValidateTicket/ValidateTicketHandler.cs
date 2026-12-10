@@ -7,6 +7,8 @@ using VeloCity.Api.Common.Interfaces;
 using VeloCity.Api.Models.Data;
 using VeloCity.Api.Features.Tickets.DTOs;
 using VeloCity.Api.Features.Tickets.Services;
+using System.Data;
+using Npgsql;
 
 namespace VeloCity.Api.Features.Tickets.Commands.ValidateTicket;
 
@@ -17,6 +19,37 @@ public class ValidateTicketHandler(
 ) : IRequestHandler<ValidateTicketCommand>
 {
     public async Task Handle(
+        ValidateTicketCommand request,
+        CancellationToken ct)
+    {
+        await using var transaction =
+            await context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, ct);
+
+        try
+        {
+            await ValidateAsync(request, ct);
+
+            await transaction.CommitAsync(ct);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is PostgresException pg &&
+                pg.SqlState == "40001")
+        {
+            throw new ConflictException(
+                "Wystąpił konflikt równoczesnych operacji. " +
+                "Spróbuj ponownie.");
+        }
+        catch (PostgresException ex)
+            when (ex.SqlState == "40001")
+        {
+            throw new ConflictException(
+                "Wystąpił konflikt równoczesnych operacji. " +
+                "Spróbuj ponownie.");
+        }
+    }
+
+    public async Task ValidateAsync(
         ValidateTicketCommand request,
         CancellationToken ct)
     {

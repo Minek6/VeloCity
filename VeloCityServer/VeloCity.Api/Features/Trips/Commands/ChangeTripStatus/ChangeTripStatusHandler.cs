@@ -132,13 +132,11 @@ public class ChangeTripStatusHandler(
                         t.ServiceDate == trip.Date,
                         ct);
 
-                    if (hasTickets)
-                    {
-                        throw new ConflictException(
-                            "Nie można anulować realizacji, ponieważ " +
-                            "istnieją zakupione bilety. " +
-                            "Najpierw należy rozliczyć zwroty.");
-                    }
+                    await TripTicketRefundService.RefundAsync(
+                        context,
+                        trip,
+                        now,
+                        ct);
 
                     break;
 

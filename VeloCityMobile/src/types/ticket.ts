@@ -19,6 +19,10 @@ export interface TicketDto {
   arrivalTime?: string | null;
   isExpired: boolean;
   hasJourneyEnded: boolean;
+  isTripCancelled: boolean;
+  isRefunded: boolean;
+  refundAmount: number | null;
+  refundedAt: string | null;
 }
 
 export interface TicketTypeDto {

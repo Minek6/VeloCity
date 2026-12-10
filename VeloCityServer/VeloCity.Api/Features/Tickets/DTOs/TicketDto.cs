@@ -23,7 +23,9 @@ public record TicketDto(
     string? LineNumber = null,
     TimeSpan? DepartureTime = null,
     TimeSpan? ArrivalTime = null,
-    bool IsTripCancelled = false
+    bool IsTripCancelled = false,
+    decimal? RefundAmount = null,
+    DateTime? RefundedAt = null
 
 )
 {
@@ -54,4 +56,6 @@ public record TicketDto(
         HasJourneyEnded ||
         (ValidTo.HasValue &&
          ValidTo.Value <= DateTime.UtcNow);
+        
+    public bool IsRefunded => RefundedAt.HasValue;
 }
