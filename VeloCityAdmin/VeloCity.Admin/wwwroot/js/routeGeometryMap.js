@@ -1,7 +1,7 @@
 import * as maplibregl from
     "https://unpkg.com/maplibre-gl@6.19.0/dist/maplibre-gl.mjs";
 
-export function render(element, geometry, waypoints) {
+export function render(element, geometry, waypoints, stopDetails = []) {
 
     const map = new maplibregl.Map({
         container: element,
@@ -9,6 +9,13 @@ export function render(element, geometry, waypoints) {
         center: [20.697, 49.621],
         zoom: 13
     });
+
+    const stopDetailsById = new Map(
+        stopDetails.map(stop => [
+            stop.routeStopId,
+            stop
+        ])
+    );
 
     map.addControl(
         new maplibregl.NavigationControl(),
@@ -103,14 +110,48 @@ export function render(element, geometry, waypoints) {
             marker.textContent =
                 isStart ? "A" : isEnd ? "B" : "";
 
-            new maplibregl.Marker({
+            const mapMarker = new maplibregl.Marker({
                 element: marker
             })
                 .setLngLat([
                     point.longitude,
                     point.latitude
-                ])
-                .addTo(map);
+                ]);
+
+            const stop = stopDetailsById.get(
+                point.routeStopId
+            );
+
+            if (stop) {
+                const content = document.createElement("div");
+
+                const title = document.createElement("strong");
+                title.textContent = stop.stopName;
+
+                const arrival = document.createElement("div");
+                arrival.textContent =
+                    `Przyjazd: ${stop.arrivalTime}`;
+
+                const departure = document.createElement("div");
+                departure.textContent =
+                    `Odjazd: ${stop.departureTime}`;
+
+                content.append(
+                    title,
+                    arrival,
+                    departure
+                );
+
+                marker.style.cursor = "pointer";
+
+                mapMarker.setPopup(
+                    new maplibregl.Popup({
+                        offset: 15
+                    }).setDOMContent(content)
+                );
+            }
+
+            mapMarker.addTo(map);
 
             bounds.extend([
                 point.longitude,

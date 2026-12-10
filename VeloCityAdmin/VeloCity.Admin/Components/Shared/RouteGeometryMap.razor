@@ -39,6 +39,10 @@
     public List<RouteWaypointDto> Waypoints { get; set; }
         = new();
 
+    [Parameter]
+    public List<RouteMapStopInfoDto> StopDetails { get; set; } 
+        = new();
+
     private ElementReference MapElement;
 
     private IJSObjectReference? Module;
@@ -62,7 +66,8 @@
                 "render",
                 MapElement,
                 Geometry,
-                Waypoints);
+                Waypoints,
+                StopDetails);
         }
         catch (Exception ex)
         {

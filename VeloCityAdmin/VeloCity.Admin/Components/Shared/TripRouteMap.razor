@@ -1,0 +1,234 @@
+@using VeloCity.Admin.Models.Dto
+@using VeloCity.Admin.Services
+
+@inject RoutesApiService RoutesApi
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+
+        <div class="d-flex justify-content-between
+                    align-items-center mb-3">
+
+            <h5 class="mb-0">
+                Mapa realizacji
+            </h5>
+
+            <button type="button"
+                    class="btn btn-outline-primary btn-sm"
+                    disabled="@IsLoading"
+                    @onclick="LoadAsync">
+
+                @(HasLoaded
+                    ? "Odśwież mapę"
+                    : "Pokaż mapę")
+
+            </button>
+
+        </div>
+
+        @if (IsLoading)
+        {
+            <p class="text-muted">
+                Pobieranie geometrii trasy...
+            </p>
+        }
+        else if (ErrorMessage is not null)
+        {
+            <div class="alert alert-danger">
+                @ErrorMessage
+            </div>
+        }
+        else if (WarningMessage is not null)
+        {
+            <div class="alert alert-warning">
+                @WarningMessage
+            </div>
+
+            <a href="@($"/routes/{LineId}")"
+               class="btn btn-outline-secondary btn-sm">
+
+                Zarządzaj trasą
+
+            </a>
+        }
+        else if (Geometry is not null)
+        {
+            <div class="row g-3 mb-3">
+
+                <div class="col-md-4">
+                    <div class="text-muted">
+                        Długość trasy
+                    </div>
+
+                    <strong>
+                        @((Geometry.DistanceMeters / 1000)
+                            .ToString("F2")) km
+                    </strong>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="text-muted">
+                        Liczba przystanków
+                    </div>
+
+                    <strong>
+                        @Waypoints.Count
+                    </strong>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="text-muted">
+                        Liczba odcinków
+                    </div>
+
+                    <strong>
+                        @Geometry.Segments.Count
+                    </strong>
+                </div>
+
+            </div>
+
+            <RouteGeometryMap
+                @key="Geometry"
+                Geometry="Geometry"
+                Waypoints="Waypoints"
+                StopDetails="StopDetails" />
+
+            <div class="d-flex flex-wrap gap-3
+                        justify-content-center mt-3">
+
+                <span class="text-success">
+                    ● Początek trasy
+                </span>
+
+                <span style="color: #346699">
+                    ● Przystanki
+                </span>
+
+                <span class="text-danger">
+                    ● Koniec trasy
+                </span>
+
+            </div>
+
+            <p class="text-muted small mt-3 mb-0">
+                Mapa przedstawia planowany przebieg trasy.
+                Kliknij przystanek, aby zobaczyć jego godziny.
+            </p>
+        }
+        else
+        {
+            <p class="text-muted mb-0">
+                Kliknij „Pokaż mapę”, aby wyświetlić
+                planowany przebieg realizacji.
+            </p>
+        }
+
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public int RouteId { get; set; }
+
+    [Parameter, EditorRequired]
+    public int LineId { get; set; }
+
+    [Parameter, EditorRequired]
+    public List<TripPlannedStopTimeDto> PlannedStopTimes
+        { get; set; } = new();
+
+    private RouteGeometryDto? Geometry;
+
+    private List<RouteWaypointDto> Waypoints = new();
+
+    private List<RouteMapStopInfoDto> StopDetails = new();
+
+    private bool IsLoading;
+    private bool HasLoaded;
+
+    private string? ErrorMessage;
+    private string? WarningMessage;
+
+    private async Task LoadAsync()
+    {
+        if (IsLoading)
+            return;
+
+        IsLoading = true;
+
+        ErrorMessage = null;
+        WarningMessage = null;
+
+        Geometry = null;
+        Waypoints = new();
+        StopDetails = new();
+
+        try
+        {
+            var status = await RoutesApi
+                .GetGeometryStatusAsync(RouteId);
+
+            if (status.Status != "Current" ||
+                status.Geometry is null)
+            {
+                WarningMessage =
+                    status.Status == "Missing"
+                        ? "Wariant nie posiada zapisanej geometrii."
+                        : "Geometria wariantu jest nieaktualna.";
+
+                return;
+            }
+
+            var plannedStops = PlannedStopTimes
+                .OrderBy(t => t.Sequence)
+                .ToList();
+
+            var plannedIds = plannedStops
+                .Select(t => t.RouteStopId);
+
+            var geometryIds = status.Waypoints
+                .Select(t => t.RouteStopId);
+
+            // Sprawdzenie zgodności przystanków i kolejności.
+            if (plannedStops.Count < 2 ||
+                !plannedIds.SequenceEqual(geometryIds))
+            {
+                WarningMessage =
+                    "Geometria wariantu nie odpowiada " +
+                    "przystankom tej realizacji.";
+
+                return;
+            }
+
+            Waypoints = status.Waypoints;
+
+            StopDetails = plannedStops
+                .Select(t => new RouteMapStopInfoDto(
+                    t.RouteStopId,
+                    t.StopName,
+                    FormatTime(t.PlannedArrivalTime),
+                    FormatTime(t.PlannedDepartureTime)
+                ))
+                .ToList();
+
+            Geometry = status.Geometry;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage =
+                $"Nie udało się pobrać mapy: {ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+            HasLoaded = true;
+        }
+    }
+
+    private static string FormatTime(TimeSpan time)
+    {
+        return $"{(int)time.TotalHours:00}:" +
+               $"{time.Minutes:00}";
+    }
+}

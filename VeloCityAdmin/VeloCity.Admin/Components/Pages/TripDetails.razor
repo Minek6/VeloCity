@@ -3,6 +3,7 @@
 @using Microsoft.AspNetCore.Authorization
 @using VeloCity.Admin.ViewModels
 @using VeloCity.Admin.Models.Enums
+@using VeloCity.Admin.Components.Shared
 
 @attribute [Authorize(Policy = "AdminOnly")]
 
@@ -472,6 +473,15 @@ else if (ViewModel.Trip is { } trip)
 
         </div>
     </div>
+
+    @if (trip.RouteId is int routeId)
+    {
+        <TripRouteMap
+            @key="trip.Id"
+            RouteId="routeId"
+            LineId="trip.LineId"
+            PlannedStopTimes="ViewModel.PlannedStopTimes" />
+    }
 
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body p-4">
