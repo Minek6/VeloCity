@@ -36,7 +36,9 @@ public class GetMyActiveTicketsHandler(
             .ToListAsync(ct);
 
         return tickets
-            .Where(t => !t.IsExpired)
+            .Where(t =>
+                !t.IsExpired &&
+                !t.IsTripCancelled)
             .ToList();
     }
 }

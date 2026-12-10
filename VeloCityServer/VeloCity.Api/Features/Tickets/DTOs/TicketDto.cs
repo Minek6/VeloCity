@@ -22,7 +22,9 @@ public record TicketDto(
     string? EndStopName = null,
     string? LineNumber = null,
     TimeSpan? DepartureTime = null,
-    TimeSpan? ArrivalTime = null
+    TimeSpan? ArrivalTime = null,
+    bool IsTripCancelled = false
+
 )
 {
     public bool HasJourneyEnded

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using VeloCity.Api.Models;
 using VeloCity.Api.Models.Data;
+using VeloCity.Api.Models.Enums;
 
 namespace VeloCity.Api.Features.Tickets.DTOs;
 
@@ -58,12 +59,34 @@ public static class TicketDtoProjection
 
             // DepartureTime
             (
+                from pst in context.TripPlannedStopTimes
+
+                where
+                    pst.Trip.ScheduledTripId ==
+                        t.ScheduledTripId &&
+
+                    pst.Trip.Date == t.ServiceDate &&
+
+                    pst.RouteStop.StopId == t.StartStopId
+
+                orderby pst.Sequence
+
+                select (TimeSpan?)pst.PlannedDepartureTime
+
+            ).FirstOrDefault()
+
+            ??
+
+            (
                 from sst in context.ScheduledStopTimes
+
                 join rs in context.RouteStops
                     on sst.RouteStopId equals rs.Id
 
-                where sst.ScheduledTripId == t.ScheduledTripId
-                    && rs.StopId == t.StartStopId
+                where
+                    sst.ScheduledTripId == t.ScheduledTripId &&
+
+                    rs.StopId == t.StartStopId
 
                 orderby rs.Sequence
 
@@ -73,18 +96,48 @@ public static class TicketDtoProjection
 
             // ArrivalTime
             (
+                from pst in context.TripPlannedStopTimes
+
+                where
+                    pst.Trip.ScheduledTripId ==
+                        t.ScheduledTripId &&
+
+                    pst.Trip.Date == t.ServiceDate &&
+
+                    pst.RouteStop.StopId == t.EndStopId
+
+                orderby pst.Sequence descending
+
+                select (TimeSpan?)pst.PlannedArrivalTime
+
+            ).FirstOrDefault()
+
+            ??
+
+            (
                 from sst in context.ScheduledStopTimes
+
                 join rs in context.RouteStops
                     on sst.RouteStopId equals rs.Id
 
-                where sst.ScheduledTripId == t.ScheduledTripId
-                    && rs.StopId == t.EndStopId
+                where
+                    sst.ScheduledTripId == t.ScheduledTripId &&
 
-                orderby sst.ArrivalTime descending
+                    rs.StopId == t.EndStopId
+
+                orderby rs.Sequence descending
 
                 select (TimeSpan?)sst.ArrivalTime
 
-            ).FirstOrDefault()
+            ).FirstOrDefault(),
+
+            // IsTripCancelled
+            t.ScheduledTripId.HasValue &&
+            t.ServiceDate.HasValue &&
+            context.Trips.Any(trip =>
+                trip.ScheduledTripId == t.ScheduledTripId &&
+                trip.Date == t.ServiceDate &&
+                trip.Status == TripStatus.Cancelled)
         ));
     }
 }

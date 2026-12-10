@@ -2,6 +2,8 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using VeloCity.Api.Models.Data;
 using VeloCity.Api.Features.Connections.DTOs;
+using VeloCity.Api.Models.Enums;
+using VeloCity.Api.Features.Trips.Services;
 
 namespace VeloCity.Api.Features.Connections
     .Queries.SearchConnections;
@@ -51,60 +53,15 @@ public class SearchConnectionsHandler(
         TimeSpan maxDeparture,
         CancellationToken ct)
     {
-        var dayOfWeek = serviceDate.DayOfWeek;
-
-        var trips = context.ScheduledTrips
+        var trips = context.Trips
             .AsNoTracking()
-            .Where(st =>
-                st.Route.IsActive &&
-                st.Route.Line.IsActive);
-
-        // Kalendarze i wyjątki.
-        trips = trips.Where(st =>
-
-            st.ServiceCalendar.Exceptions.Any(e =>
-                e.Date == serviceDate && e.IsAdded)
-
-            ||
-
-            (
-                st.ServiceCalendar.ValidFrom <= serviceDate &&
-                st.ServiceCalendar.ValidTo >= serviceDate &&
-
-                (
-                    (dayOfWeek == DayOfWeek.Monday &&
-                        st.ServiceCalendar.Monday) ||
-
-                    (dayOfWeek == DayOfWeek.Tuesday &&
-                        st.ServiceCalendar.Tuesday) ||
-
-                    (dayOfWeek == DayOfWeek.Wednesday &&
-                        st.ServiceCalendar.Wednesday) ||
-
-                    (dayOfWeek == DayOfWeek.Thursday &&
-                        st.ServiceCalendar.Thursday) ||
-
-                    (dayOfWeek == DayOfWeek.Friday &&
-                        st.ServiceCalendar.Friday) ||
-
-                    (dayOfWeek == DayOfWeek.Saturday &&
-                        st.ServiceCalendar.Saturday) ||
-
-                    (dayOfWeek == DayOfWeek.Sunday &&
-                        st.ServiceCalendar.Sunday)
-                )
-
-                &&
-
-                !st.ServiceCalendar.Exceptions.Any(e =>
-                    e.Date == serviceDate && !e.IsAdded)
-            )
-        );
+            .AvailableOn(serviceDate);
 
         var query =
             from trip in trips
-            from start in trip.StopTimes
-            from end in trip.StopTimes
+
+            from start in trip.PlannedStopTimes
+            from end in trip.PlannedStopTimes
 
             where
                 start.RouteStop.StopId == request.FromStopId &&
@@ -112,42 +69,37 @@ public class SearchConnectionsHandler(
                 end.RouteStop.StopId == request.ToStopId &&
 
                 start.RouteStop.Stop.IsActive &&
-
                 end.RouteStop.Stop.IsActive &&
 
-                start.RouteStop.RouteId == trip.RouteId &&
+                start.Sequence < end.Sequence &&
 
-                end.RouteStop.RouteId == trip.RouteId &&
+                start.PlannedDepartureTime >= minDeparture &&
 
-                start.RouteStop.Sequence <
-                    end.RouteStop.Sequence &&
+                start.PlannedDepartureTime < maxDeparture &&
 
-                start.DepartureTime >= minDeparture &&
-
-                start.DepartureTime < maxDeparture &&
-
-                end.ArrivalTime >= start.DepartureTime
+                end.PlannedArrivalTime >=
+                    start.PlannedDepartureTime
 
             orderby
-                start.DepartureTime,
-                end.ArrivalTime,
-                trip.Id
+                start.PlannedDepartureTime,
+                end.PlannedArrivalTime,
+                trip.ScheduledTripId
 
             select new
             {
-                ScheduledTripId = trip.Id,
+                trip.ScheduledTripId,
 
-                trip.RouteId,
+                trip.ScheduledTrip.RouteId,
 
-                LineId = trip.Route.LineId,
+                LineId = trip.ScheduledTrip.Route.LineId,
 
-                LineNumber = trip.Route.Line.Name,
+                LineNumber = trip.ScheduledTrip.Route.Line.Name,
 
-                RouteName = trip.Route.Name,
+                RouteName = trip.ScheduledTrip.Route.Name,
 
-                trip.ExternalRunId,
+                trip.ScheduledTrip.ExternalRunId,
 
-                trip.Route.ExternalVariantId,
+                trip.ScheduledTrip.Route.ExternalVariantId,
 
                 FromStopId = start.RouteStop.StopId,
 
@@ -157,9 +109,9 @@ public class SearchConnectionsHandler(
 
                 ToStopName = end.RouteStop.Stop.Name,
 
-                start.DepartureTime,
+                DepartureTime = start.PlannedDepartureTime,
 
-                end.ArrivalTime
+                ArrivalTime = end.PlannedArrivalTime
             };
 
         var results = await query
@@ -196,6 +148,7 @@ public class SearchConnectionsHandler(
                 (c.ArrivalTime - c.DepartureTime)
                     .TotalMinutes,
                 serviceDate);
+
         }).ToList();
     }
 }

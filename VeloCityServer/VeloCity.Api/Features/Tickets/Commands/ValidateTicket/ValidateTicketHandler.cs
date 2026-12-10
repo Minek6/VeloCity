@@ -61,6 +61,12 @@ public class ValidateTicketHandler(
                 .ToTicketDto(context)
                 .FirstAsync(ct);
 
+            if (ticketDetails.IsTripCancelled)
+            {
+                throw new ConflictException(
+                    "Nie można skasować biletu. Kurs został anulowany.");
+            }
+
             if (ticketDetails.IsExpired)
             {
                 throw new AppException(

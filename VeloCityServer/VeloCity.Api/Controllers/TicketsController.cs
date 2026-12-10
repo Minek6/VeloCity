@@ -252,7 +252,8 @@ public class TicketsController(
         if (ticket is null)
             return NotFound();
 
-        if (ticket.IsExpired ||
+        if (ticket.IsTripCancelled ||
+            ticket.IsExpired ||
             !ticket.IsValidated ||
             ticket.ValidFrom is null ||
             ticket.ValidFrom > now ||
@@ -305,6 +306,15 @@ public record VerifyQrRequest(string Token);
             {
                 isValid = false,
                 status = "NotFound"
+            });
+        }
+
+        if (ticket.IsTripCancelled)
+        {
+            return Ok(new
+            {
+                isValid = false,
+                status = "TripCancelled"
             });
         }
 

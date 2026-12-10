@@ -1,10 +1,14 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
+using Npgsql;
+using VeloCity.Api.Models.Enums;
 using VeloCity.Api.Common.Exceptions;
 using VeloCity.Api.Common.Interfaces;
 using VeloCity.Api.Models;
 using VeloCity.Api.Models.Data;
 using VeloCity.Api.Features.Tickets.Services;
+using VeloCity.Api.Features.Trips.Services;
 
 namespace VeloCity.Api.Features.Tickets.Commands.PurchaseTicket;
 
@@ -14,6 +18,39 @@ public class PurchaseTicketHandler(
 ) : IRequestHandler<PurchaseTicketCommand, int>
 {
     public async Task<int> Handle(
+        PurchaseTicketCommand request,
+        CancellationToken ct)
+    {
+        await using var transaction =
+            await context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable, ct);
+
+        try
+        {
+            var ticketId = await PurchaseAsync(request, ct);
+
+            await transaction.CommitAsync(ct);
+
+            return ticketId;
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is PostgresException pg &&
+                pg.SqlState == "40001")
+        {
+            throw new ConflictException(
+                "Wystąpił konflikt równoczesnych operacji. " +
+                "Spróbuj ponownie.");
+        }
+        catch (PostgresException ex)
+            when (ex.SqlState == "40001")
+        {
+            throw new ConflictException(
+                "Wystąpił konflikt równoczesnych operacji. " +
+                "Spróbuj ponownie.");
+        }
+    }
+
+    public async Task<int> PurchaseAsync(
         PurchaseTicketCommand request,
         CancellationToken ct)
     {
@@ -55,120 +92,60 @@ public class PurchaseTicketHandler(
                     "Invalid connection parameters.");
             }
 
-            var scheduledTrip = await context.ScheduledTrips
-                .Include(x => x.ServiceCalendar)
-                .FirstOrDefaultAsync(
-                    x => x.Id == request.ScheduledTripId.Value,
+            var serviceDate = request.ServiceDate!.Value;
+
+            var trip = await context.Trips
+                .AsNoTracking()
+
+                .AvailableOn(serviceDate)
+
+                .Include(t => t.PlannedStopTimes)
+                    .ThenInclude(st => st.RouteStop)
+                        .ThenInclude(rs => rs.Stop)
+
+                .FirstOrDefaultAsync(t =>
+                    t.ScheduledTripId ==
+                        request.ScheduledTripId.Value,
                     ct);
 
-            if (scheduledTrip is null)
-                throw new AppException(
-                    "Selected scheduled trip does not exist.");
-
-            var serviceDate = request.ServiceDate!.Value;
-            var calendar = scheduledTrip.ServiceCalendar;
-
-            bool regularService = serviceDate.DayOfWeek switch
+            if (trip is null)
             {
-                DayOfWeek.Monday => calendar.Monday,
-                DayOfWeek.Tuesday => calendar.Tuesday,
-                DayOfWeek.Wednesday => calendar.Wednesday,
-                DayOfWeek.Thursday => calendar.Thursday,
-                DayOfWeek.Friday => calendar.Friday,
-                DayOfWeek.Saturday => calendar.Saturday,
-                DayOfWeek.Sunday => calendar.Sunday,
-                _ => false
-            };
-
-            var exceptions = await context.ServiceCalendarExceptions
-                .Where(x =>
-                    x.ServiceCalendarId == calendar.Id &&
-                    x.Date == serviceDate)
-                .Select(x => x.IsAdded)
-                .ToListAsync(ct);
-
-            bool isWithinValidityPeriod =
-                serviceDate >= calendar.ValidFrom &&
-                serviceDate <= calendar.ValidTo;
-
-            bool isOperating = exceptions.Count > 0
-                ? exceptions[0]
-                : isWithinValidityPeriod && regularService;
-
-            if (!isOperating)
-                throw new AppException(
-                    "Trip does not operate on selected date.");
-
-            // Pobieramy pozycje przystanków dla
-            // wybranego wariantu trasy.
-            var routeStops = await context.RouteStops
-                .Where(x =>
-                    x.RouteId == scheduledTrip.RouteId &&
-                    (x.StopId == request.StartStopId.Value ||
-                     x.StopId == request.EndStopId.Value))
-                .Select(x => new
-                {
-                    x.StopId,
-                    x.Sequence
-                })
-                .ToListAsync(ct);
-
-            int? startSequence = routeStops
-                .Where(x => x.StopId == request.StartStopId.Value)
-                .Select(x => (int?)x.Sequence)
-                .Min();
-
-            int? endSequence = routeStops
-                .Where(x => x.StopId == request.EndStopId.Value)
-                .Select(x => (int?)x.Sequence)
-                .Max();
-
-            if (!startSequence.HasValue ||
-                !endSequence.HasValue ||
-                startSequence.Value >= endSequence.Value)
-            {
-                throw new AppException(
-                    "Selected stops are not in the correct order.");
+                throw new ConflictException(
+                    "Nie można kupić biletu. " +
+                    "Realizacja kursu nie jest dostępna.");
             }
 
-            // Sprawdź również, czy kurs ma godziny
-            // dla obu wskazanych pozycji przystankowych.
-            var timedStops = await (
-                from stopTime in context.ScheduledStopTimes
-                join routeStop in context.RouteStops
-                    on stopTime.RouteStopId equals routeStop.Id
-                where stopTime.ScheduledTripId == scheduledTrip.Id
-                    && routeStop.RouteId == scheduledTrip.RouteId
-                    && (routeStop.StopId == request.StartStopId.Value ||
-                        routeStop.StopId == request.EndStopId.Value)
-                select new
-                {
-                    routeStop.StopId,
-                    routeStop.Sequence,
-                    stopTime.ArrivalTime,
-                    stopTime.DepartureTime
-                }
-            ).ToListAsync(ct);
+            var timedStops = trip.PlannedStopTimes
+                .Where(st => st.RouteStop.Stop.IsActive)
+                .ToList();
 
             var validPairs = (
                 from start in timedStops
                 from end in timedStops
 
-                where start.StopId == request.StartStopId.Value
-                    && end.StopId == request.EndStopId.Value
-                    && start.Sequence < end.Sequence
-                    && start.DepartureTime <= end.ArrivalTime
+                where
+                    start.RouteStop.StopId ==
+                        request.StartStopId.Value &&
+
+                    end.RouteStop.StopId ==
+                        request.EndStopId.Value &&
+
+                    start.Sequence < end.Sequence &&
+
+                    start.PlannedDepartureTime <=
+                        end.PlannedArrivalTime
 
                 select new
                 {
-                    start.DepartureTime,
-                    end.ArrivalTime
+                    start.PlannedDepartureTime,
+                    end.PlannedArrivalTime
                 }
+
             ).ToList();
 
             if (validPairs.Count == 0)
             {
-                throw new AppException(
+                throw new ConflictException(
                     "Nie znaleziono poprawnego połączenia.");
             }
 
@@ -180,14 +157,14 @@ public class PurchaseTicketHandler(
             }
 
             var departureAt = TicketJourneyTime.GetJourneyTime(
-                serviceDate,
-                validPairs[0].DepartureTime);
+                trip.Date,
+                validPairs[0].PlannedDepartureTime);
 
-            var localNow = TicketJourneyTime.GetWarsawNow();
+            var now = TicketJourneyTime.GetWarsawNow();
 
-            if (departureAt <= localNow)
+            if (departureAt <= now)
             {
-                throw new AppException(
+                throw new ConflictException(
                     "Nie można kupić biletu na kurs, " +
                     "który już odjechał.");
             }

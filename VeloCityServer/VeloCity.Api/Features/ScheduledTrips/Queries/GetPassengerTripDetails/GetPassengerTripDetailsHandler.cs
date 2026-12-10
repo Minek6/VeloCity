@@ -2,11 +2,10 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using VeloCity.Api.Common.Exceptions;
 using VeloCity.Api.Features.ScheduledTrips.DTOs;
-using VeloCity.Api.Features.ServiceCalendars.Services;
 using VeloCity.Api.Features.Tickets.Services;
 using VeloCity.Api.Features.Routes.Services;
+using VeloCity.Api.Features.Trips.Services;
 using VeloCity.Api.Models.Data;
-
 
 namespace VeloCity.Api.Features.ScheduledTrips
     .Queries.GetPassengerTripDetails;
@@ -21,85 +20,63 @@ public class GetPassengerTripDetailsHandler(
         GetPassengerTripDetailsQuery request,
         CancellationToken ct)
     {
-        var trip = await context.ScheduledTrips
+        var trip = await context.Trips
             .AsNoTracking()
 
-            .Include(st => st.Route)
-                .ThenInclude(r => r.Line)
+            .AvailableOn(request.ServiceDate)
 
-            .Include(st => st.Route)
-                .ThenInclude(r => r.RouteStops)
-                    .ThenInclude(rs => rs.Stop)
+            .Include(t => t.ScheduledTrip)
+                .ThenInclude(st => st.Route)
+                    .ThenInclude(r => r.Line)
 
-            .Include(st => st.ServiceCalendar)
-                .ThenInclude(c => c.Exceptions)
+            .Include(t => t.ScheduledTrip)
+                .ThenInclude(st => st.Route)
+                    .ThenInclude(r => r.RouteStops)
+                        .ThenInclude(rs => rs.Stop)
 
-            .Include(st => st.StopTimes)
-                .ThenInclude(sst => sst.RouteStop)
+            .Include(t => t.PlannedStopTimes)
+                .ThenInclude(st => st.RouteStop)
                     .ThenInclude(rs => rs.Stop)
 
             .AsSplitQuery()
 
-            .FirstOrDefaultAsync(st =>
-                st.Id == request.ScheduledTripId &&
-                st.Route.IsActive &&
-                st.Route.Line.IsActive,
+            .FirstOrDefaultAsync(t =>
+                t.ScheduledTripId ==
+                    request.ScheduledTripId,
                 ct);
 
         if (trip is null)
         {
-            throw new NotFoundException(
-                "ScheduledTrip",
-                request.ScheduledTripId);
+            throw new ConflictException(
+                "Kurs nie jest dostępny " +
+                "w wybranym dniu.");
         }
 
-        if (!ServiceCalendarHelper.IsOperating(
-                trip.ServiceCalendar,
-                request.ServiceDate))
-        {
-            throw new ConflictException(
-                "Kurs nie odbywa się w wybranym dniu.");
-        }
+        var route = trip.ScheduledTrip.Route;
 
         var now = TicketJourneyTime.GetWarsawNow();
 
-        var stopTimes = trip.StopTimes
-            .Where(st =>
-                st.RouteStop.RouteId == trip.RouteId)
-            .OrderBy(st => st.RouteStop.Sequence)
+        var stopTimes = trip.PlannedStopTimes
+            .OrderBy(st => st.Sequence)
             .ToList();
-
-        if (stopTimes.Count < 2)
-        {
-            throw new ConflictException(
-                "Kurs nie posiada wystarczających " +
-                "danych rozkładu jazdy.");
-        }
-
-        var timedRouteStopIds = stopTimes
-            .Select(st => st.RouteStopId)
-            .ToHashSet();
-
-        var isComplete = trip.Route.RouteStops
-            .All(rs => timedRouteStopIds.Contains(rs.Id));
 
         var stops = stopTimes.Select((st, index) =>
         {
             var arrivalAt =
                 TicketJourneyTime.GetJourneyTime(
-                    request.ServiceDate,
-                    st.ArrivalTime);
+                    trip.Date,
+                    st.PlannedArrivalTime);
 
             var departureAt =
                 TicketJourneyTime.GetJourneyTime(
-                    request.ServiceDate,
-                    st.DepartureTime);
+                    trip.Date,
+                    st.PlannedDepartureTime);
 
             return new PassengerTripStopDto(
                 st.RouteStopId,
                 st.RouteStop.StopId,
                 st.RouteStop.Stop.Name,
-                st.RouteStop.Sequence,
+                st.Sequence,
                 st.RouteStop.Stop.Latitude,
                 st.RouteStop.Stop.Longitude,
                 st.RouteStop.Stop.IsActive,
@@ -110,19 +87,35 @@ public class GetPassengerTripDetailsHandler(
                 departureAt > now &&
                 index < stopTimes.Count - 1
             );
+
         }).ToList();
 
         var geometry = RouteGeometryHelper
-            .GetSavedGeometry(trip.Route);
+            .GetSavedGeometry(route);
+
+        // Sprawdzenie zgodności geometrii
+        // z kolejnością przystanków realizacji.
+
+        var routeStopIds = route.RouteStops
+            .OrderBy(rs => rs.Sequence)
+            .Select(rs => rs.Id);
+
+        var plannedStopIds = stopTimes
+            .Select(st => st.RouteStopId);
+
+        if (!routeStopIds.SequenceEqual(plannedStopIds))
+        {
+            geometry = null;
+        }
 
         return new PassengerTripDetailsDto(
-            trip.Id,
-            trip.RouteId,
-            trip.Route.LineId,
-            trip.Route.Line.Name,
-            trip.Route.Name,
-            request.ServiceDate,
-            isComplete,
+            trip.ScheduledTripId,
+            route.Id,
+            route.LineId,
+            route.Line.Name,
+            route.Name,
+            trip.Date,
+            true,
             stops,
             geometry
         );

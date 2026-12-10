@@ -4,6 +4,8 @@ using VeloCity.Api.Common.Exceptions;
 using VeloCity.Api.Features.Stops.DTOs;
 using VeloCity.Api.Features.Tickets.Services;
 using VeloCity.Api.Models.Data;
+using VeloCity.Api.Models.Enums;
+using VeloCity.Api.Features.Trips.Services;
 
 namespace VeloCity.Api.Features.Stops.Queries.GetStopArrivals;
 
@@ -65,104 +67,53 @@ public class GetStopArrivalsHandler(
         DateTime end,
         CancellationToken ct)
     {
-        var dayOfWeek = serviceDate.DayOfWeek;
-
         var midnight = serviceDate
             .ToDateTime(TimeOnly.MinValue);
 
         var minArrival = now - midnight;
         var maxArrival = end - midnight;
 
-        var query = context.ScheduledStopTimes
+        var trips = context.Trips
             .AsNoTracking()
-            .Where(st =>
-                st.RouteStop.StopId == stopId &&
-                st.RouteStop.Stop.IsActive &&
+            .AvailableOn(serviceDate);
 
-                st.RouteStop.RouteId ==
-                    st.ScheduledTrip.RouteId &&
+        var query =
+            from trip in trips
+            from stopTime in trip.PlannedStopTimes
 
-                st.ScheduledTrip.Route.IsActive &&
-                st.ScheduledTrip.Route.Line.IsActive &&
+            where
+                stopTime.RouteStop.StopId == stopId &&
+                stopTime.RouteStop.Stop.IsActive &&
 
-                st.ScheduledTrip.StopTimes.Count >= 2 &&
+                stopTime.PlannedArrivalTime >= minArrival &&
+                stopTime.PlannedArrivalTime < maxArrival
 
-                st.ArrivalTime >= minArrival &&
-                st.ArrivalTime < maxArrival);
+            orderby
+                stopTime.PlannedArrivalTime,
+                trip.ScheduledTripId,
+                stopTime.RouteStopId
 
-        // Kalendarze oraz wyjątki kursowania.
-        query = query.Where(st =>
-            st.ScheduledTrip.ServiceCalendar.Exceptions
-                .Any(e =>
-                    e.Date == serviceDate &&
-                    e.IsAdded)
-
-            ||
-
-            (
-                st.ScheduledTrip.ServiceCalendar.ValidFrom
-                    <= serviceDate &&
-
-                st.ScheduledTrip.ServiceCalendar.ValidTo
-                    >= serviceDate &&
-
-                (
-                    (dayOfWeek == DayOfWeek.Monday &&
-                     st.ScheduledTrip.ServiceCalendar.Monday) ||
-
-                    (dayOfWeek == DayOfWeek.Tuesday &&
-                     st.ScheduledTrip.ServiceCalendar.Tuesday) ||
-
-                    (dayOfWeek == DayOfWeek.Wednesday &&
-                     st.ScheduledTrip.ServiceCalendar.Wednesday) ||
-
-                    (dayOfWeek == DayOfWeek.Thursday &&
-                     st.ScheduledTrip.ServiceCalendar.Thursday) ||
-
-                    (dayOfWeek == DayOfWeek.Friday &&
-                     st.ScheduledTrip.ServiceCalendar.Friday) ||
-
-                    (dayOfWeek == DayOfWeek.Saturday &&
-                     st.ScheduledTrip.ServiceCalendar.Saturday) ||
-
-                    (dayOfWeek == DayOfWeek.Sunday &&
-                     st.ScheduledTrip.ServiceCalendar.Sunday)
-                )
-
-                &&
-
-                !st.ScheduledTrip.ServiceCalendar.Exceptions
-                    .Any(e =>
-                        e.Date == serviceDate &&
-                        !e.IsAdded)
-            ));
-
-        var results = await query
-            .OrderBy(st => st.ArrivalTime)
-            .ThenBy(st => st.ScheduledTripId)
-            .ThenBy(st => st.RouteStopId)
-            .Select(st => new
+            select new
             {
-                st.ScheduledTripId,
-                st.RouteStopId,
+                trip.ScheduledTripId,
+
+                stopTime.RouteStopId,
 
                 LineNumber =
-                    st.ScheduledTrip.Route.Line.Name,
+                    trip.ScheduledTrip.Route.Line.Name,
 
-                DestinationName =
-                    st.ScheduledTrip.Route.RouteStops
-                        .OrderByDescending(rs => rs.Sequence)
-                        .Select(rs => rs.Stop.Name)
-                        .FirstOrDefault(),
+                DestinationName = trip.PlannedStopTimes
+                    .OrderByDescending(st => st.Sequence)
+                    .Select(st => st.RouteStop.Stop.Name)
+                    .FirstOrDefault(),
 
-                IsTerminal =
-                    !st.ScheduledTrip.Route.RouteStops
-                        .Any(rs =>
-                            rs.Sequence >
-                            st.RouteStop.Sequence),
+                IsTerminal = !trip.PlannedStopTimes.Any(st =>
+                    st.Sequence > stopTime.Sequence),
 
-                st.ArrivalTime
-            })
+                ArrivalTime = stopTime.PlannedArrivalTime
+            };
+
+        var results = await query
             .Take(20)
             .ToListAsync(ct);
 
@@ -186,6 +137,7 @@ public class GetStopArrivalsHandler(
                 arrivalAt.ToString("HH:mm"),
                 minutes
             );
+
         }).ToList();
     }
 }

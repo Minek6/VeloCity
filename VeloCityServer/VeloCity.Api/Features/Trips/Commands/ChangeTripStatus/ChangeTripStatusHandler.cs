@@ -127,6 +127,19 @@ public class ChangeTripStatusHandler(
                         trip.ActualEndAt = now;
                     }
 
+                    var hasTickets = await context.Tickets.AnyAsync(t =>
+                        t.ScheduledTripId == trip.ScheduledTripId &&
+                        t.ServiceDate == trip.Date,
+                        ct);
+
+                    if (hasTickets)
+                    {
+                        throw new ConflictException(
+                            "Nie można anulować realizacji, ponieważ " +
+                            "istnieją zakupione bilety. " +
+                            "Najpierw należy rozliczyć zwroty.");
+                    }
+
                     break;
 
                 default:
