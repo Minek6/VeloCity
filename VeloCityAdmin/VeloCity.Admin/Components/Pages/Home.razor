@@ -96,8 +96,7 @@ else
             @if (ViewModel.TicketSales.Count > 0)
             {
                 <div class="overflow-auto">
-                    <div class="d-flex align-items-end gap-2"
-                         style="height:260px; min-width:650px;">
+                    <div class="d-flex align-items-end gap-2 sales-chart sales-chart--home">
 
                         @foreach (var day in ViewModel.TicketSales)
                         {
@@ -106,23 +105,19 @@ else
                                     ViewModel.MaxSalesAmount * 100)
                                 : 0;
 
-                            <div class="d-flex flex-column align-items-center flex-fill h-100"
-                                 style="min-width:12px;">
+                            <div class="d-flex flex-column align-items-center flex-fill h-100 sales-chart-item">
 
-                                <div class="d-flex align-items-end justify-content-center w-100 flex-grow-1"
-                                     style="min-height:0;">
+                                <div class="d-flex align-items-end justify-content-center w-100 flex-grow-1 sales-chart-track">
 
-                                    <div class="bg-primary rounded-top"
-                                         style="width:75%;
-                                                height:@(height.ToString(System.Globalization.CultureInfo.InvariantCulture))%;
+                                    <div class="bg-primary rounded-top sales-chart-bar"
+                                        style="height:@(height.ToString(System.Globalization.CultureInfo.InvariantCulture))%;
                                                 min-height:@(day.TotalAmount > 0 ? "2px" : "0");"
-                                         title="@($"{day.Date:dd.MM.yyyy}: {day.TotalAmount:N2} zł, {day.TicketsSold} biletów")">
+                                        title="@($"{day.Date:dd.MM.yyyy}: {day.TotalAmount:N2} zł, {day.TicketsSold} biletów")">
                                     </div>
 
                                 </div>
 
-                                <small class="text-muted mt-2"
-                                       style="font-size:10px; white-space:nowrap;">
+                                <small class="text-muted mt-2 sales-chart-label">
                                     @day.Date.ToString(
                                         ViewModel.SelectedSalesPeriod == 7
                                             ? "dd.MM"

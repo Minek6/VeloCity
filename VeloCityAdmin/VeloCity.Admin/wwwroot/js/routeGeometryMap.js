@@ -84,32 +84,6 @@ export function render(element, geometry, waypoints, stopDetails = []) {
 
             const marker = document.createElement("div");
 
-            marker.style.width =
-                isStart || isEnd ? "26px" : "13px";
-
-            marker.style.height = marker.style.width;
-
-            marker.style.borderRadius = "50%";
-
-            marker.style.border = "3px solid white";
-
-            marker.style.boxShadow =
-                "0 1px 4px rgba(0,0,0,0.35)";
-
-            marker.style.backgroundColor =
-                isStart ? "#16A34A"
-                    : isEnd ? "#DC2626"
-                        : "#346699";
-
-            marker.style.color = "#FFFFFF";
-            marker.style.fontWeight = "bold";
-            marker.style.display = "flex";
-            marker.style.alignItems = "center";
-            marker.style.justifyContent = "center";
-
-            marker.textContent =
-                isStart ? "A" : isEnd ? "B" : "";
-
             const mapMarker = new maplibregl.Marker({
                 element: marker
             })
@@ -142,7 +116,7 @@ export function render(element, geometry, waypoints, stopDetails = []) {
                     departure
                 );
 
-                marker.style.cursor = "pointer";
+                marker.classList.add("velocity-route-marker--clickable");
 
                 mapMarker.setPopup(
                     new maplibregl.Popup({

@@ -90,13 +90,14 @@
     <div class="d-flex align-items-center gap-2">
         <label class="form-label mb-0">Na stronę:</label>
 
-        <select class="form-select form-select-sm"
-                style="width: 85px"
+        <select class="form-select form-select-sm page-size-select"
                 value="@EffectivePageSize"
                 @onchange="ChangePageSize">
+
             <option value="10">10</option>
             <option value="25">25</option>
             <option value="50">50</option>
+
         </select>
 
         <button type="button"

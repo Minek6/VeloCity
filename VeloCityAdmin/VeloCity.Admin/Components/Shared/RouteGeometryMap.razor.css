@@ -1,0 +1,36 @@
+.route-geometry-map {
+    height: 400px;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.route-geometry-map ::deep .velocity-route-marker {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 3px solid white;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    background-color: #346699;
+    color: #FFFFFF;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.route-geometry-map ::deep .velocity-route-marker--start {
+    width: 26px;
+    height: 26px;
+    background-color: #16A34A;
+}
+
+.route-geometry-map ::deep .velocity-route-marker--end {
+    width: 26px;
+    height: 26px;
+    background-color: #DC2626;
+}
+
+.route-geometry-map ::deep .velocity-route-marker--clickable {
+    cursor: pointer;
+}

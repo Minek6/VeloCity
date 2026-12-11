@@ -1,0 +1,28 @@
+.sales-chart {
+    min-width: 650px;
+}
+
+.sales-chart--home {
+    height: 260px;
+}
+
+.sales-chart--reports {
+    height: 280px;
+}
+
+.sales-chart-item {
+    min-width: 12px;
+}
+
+.sales-chart-track {
+    min-height: 0;
+}
+
+.sales-chart-bar {
+    width: 75%;
+}
+
+.sales-chart-label {
+    font-size: 10px;
+    white-space: nowrap;
+}
