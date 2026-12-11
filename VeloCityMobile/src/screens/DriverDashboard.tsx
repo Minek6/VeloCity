@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, Alert, Pressable } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, Alert, Pressable, Modal, ActivityIndicator, } from 'react-native';
 import { useAuthStore } from '../store/useAuthStore';
 import apiService from '../api/apiService';
 import { Vehicle } from '../types';
@@ -17,6 +17,17 @@ const DriverDashboard = ({ navigation }: any) => {
   const [vehicleDropdownOpen, setVehicleDropdownOpen] = useState(false);
 
   const isProcessingQr = useRef(false);
+
+  const scannerSession = useRef(0);
+
+  const [isVerifying, setIsVerifying] =
+    useState(false);
+
+  const [scanResult, setScanResult] = useState<{
+    isValid: boolean;
+    title: string;
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     const fetchVehicles = async () => {
@@ -48,14 +59,135 @@ const DriverDashboard = ({ navigation }: any) => {
             'Brak dostępu do aparatu',
             'Zezwól aplikacji na korzystanie z aparatu.',
           );
+
           return;
         }
       }
 
+      scannerSession.current++;
+      isProcessingQr.current = false;
+
+      setScanResult(null);
+      setIsVerifying(false);
       setIsScannerOpen(true);
+
     } catch (error) {
-      console.error('Błąd uruchamiania aparatu:', error);
-      Alert.alert('Błąd', 'Nie udało się uruchomić aparatu.');
+      Alert.alert(
+        'Błąd',
+        'Nie udało się uruchomić aparatu.',
+      );
+    }
+  };
+
+  const closeScanner = () => {
+    scannerSession.current++;
+    isProcessingQr.current = true;
+
+    setIsScannerOpen(false);
+    setScanResult(null);
+    setIsVerifying(false);
+  };
+
+  const scanAgain = () => {
+    scannerSession.current++;
+    isProcessingQr.current = false;
+
+    setScanResult(null);
+    setIsVerifying(false);
+  };
+
+  const handleReadQr = async (qrValue: string) => {
+    if (
+      !qrValue ||
+      !isScannerOpen ||
+      isProcessingQr.current
+    ) {
+      return;
+    }
+
+    isProcessingQr.current = true;
+
+    const session = scannerSession.current;
+
+    setIsVerifying(true);
+
+    try {
+      const result =
+        await apiService.verifyTicketQr(qrValue);
+
+      if (session !== scannerSession.current) {
+        return;
+      }
+
+      if (result.isValid) {
+        setScanResult({
+          isValid: true,
+          title: 'Bilet ważny',
+
+          message:
+            `Numer biletu: ${result.ticketId}\n\n` +
+
+            `Ważny od: ${
+              result.validFrom
+                ? new Date(result.validFrom)
+                    .toLocaleString('pl-PL')
+                : 'Brak danych'
+            }\n` +
+
+            `Ważny do: ${
+              result.validTo
+                ? new Date(result.validTo)
+                    .toLocaleString('pl-PL')
+                : 'Brak danych'
+            }`,
+        });
+
+      } else {
+        const messages: Record<string, string> = {
+          InvalidQr:
+            'Nieprawidłowy lub wygasły kod QR.',
+
+          NotFound:
+            'Nie znaleziono biletu.',
+
+          NotActivated:
+            'Bilet nie został aktywowany.',
+
+          Expired:
+            'Okres ważności biletu zakończył się.',
+
+          TripCancelled:
+            'Realizacja kursu została anulowana.',
+
+          Refunded:
+            'Środki za bilet zostały zwrócone.',
+        };
+
+        setScanResult({
+          isValid: false,
+          title: 'Bilet nieważny',
+
+          message:
+            messages[result.status] ??
+            'Nie można potwierdzić ważności biletu.',
+        });
+      }
+
+    } catch (error) {
+      if (session !== scannerSession.current) {
+        return;
+      }
+
+      setScanResult({
+        isValid: false,
+        title: 'Błąd weryfikacji',
+        message: 'Nie udało się zweryfikować biletu.',
+      });
+
+    } finally {
+      if (session === scannerSession.current) {
+        setIsVerifying(false);
+      }
     }
   };
 
@@ -103,100 +235,151 @@ const DriverDashboard = ({ navigation }: any) => {
           </TouchableOpacity>
         </View>
 
-        {isScannerOpen && (
-          <View style={styles.scannerContainer}>
-            <Text style={styles.verificationTitle}>
-              Skaner biletów QR
-            </Text>
+      </ScrollView>
 
-            <CameraKitCamera
-              style={styles.cameraPreview}
-              
-              scanBarcode={true}
-              onReadCode={async event => {
-                const qrValue = event.nativeEvent.codeStringValue;
+      <Modal
+        visible={isScannerOpen}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={closeScanner}
+        statusBarTranslucent={true}>
 
-                if (!qrValue || isProcessingQr.current) {
-                  return;
-                }
+        <View style={styles.modalOverlay}>
 
-                isProcessingQr.current = true;
-                setIsScannerOpen(false);
+          <View style={styles.scannerModal}>
 
-                try {
-                  const result = await apiService.verifyTicketQr(qrValue);
+            <View style={styles.modalHeader}>
 
-                  if (result.isValid) {
-                    Alert.alert(
-                      '✅ Bilet ważny',
-                      `Numer biletu: ${result.ticketId}\n` +
-                      `Ważny od: ${
-                        result.validFrom
-                          ? new Date(result.validFrom).toLocaleString('pl-PL')
-                          : 'Brak danych'
-                      }\n` +
-                      `Ważny do: ${
-                        result.validTo
-                          ? new Date(result.validTo).toLocaleString('pl-PL')
-                          : 'Brak danych'
-                      }`,
-                      [{
-                        text: 'OK',
-                        onPress: () => {
-                          isProcessingQr.current = false;
-                        },
-                      }]
-                    );
-                  } else {
-                    const messages: Record<string, string> = {
-                      InvalidQr: 'Nieprawidłowy lub wygasły kod QR.',
-                      NotFound: 'Nie znaleziono biletu.',
-                      NotActivated: 'Bilet nie został aktywowany.',
-                      Expired: 'Okres ważności biletu zakończył się.',
-                    };
+              <Text style={styles.modalTitle}>
+                Skaner biletów QR
+              </Text>
 
-                    Alert.alert(
-                      '❌ Bilet nieważny',
-                      messages[result.status] ??
-                        'Nie można potwierdzić ważności biletu.',
-                      [{
-                        text: 'OK',
-                        onPress: () => {
-                          isProcessingQr.current = false;
-                        },
-                      }]
-                    );
-                  }
-                } catch (error) {
-                  console.error('Błąd weryfikacji QR:', error);
+              <TouchableOpacity
+                onPress={closeScanner}
+                accessibilityLabel="Zamknij skaner">
 
-                  Alert.alert(
-                    'Błąd kontroli biletu',
-                    'Nie udało się połączyć z serwerem lub nie masz uprawnień do kontroli.',
-                    [{
-                      text: 'OK',
-                      onPress: () => {
-                        isProcessingQr.current = false;
+                <Text style={styles.modalClose}>
+                  ✕
+                </Text>
+
+              </TouchableOpacity>
+
+            </View>
+
+            {isScannerOpen &&
+              !isVerifying &&
+              !scanResult && (
+                <>
+
+                  <Text style={styles.scannerDescription}>
+                    Umieść kod QR pasażera w ramce aparatu.
+                  </Text>
+
+                  <View style={styles.cameraContainer}>
+
+                    <CameraKitCamera
+                      style={styles.cameraPreview}
+                      scanBarcode={true}
+                      onReadCode={event => {
+                        void handleReadQr(
+                          event.nativeEvent.codeStringValue,
+                        );
+                      }}
+                    />
+
+                    <View
+                      pointerEvents="none"
+                      style={styles.scanFrame}
+                    />
+
+                  </View>
+
+                </>
+            )}
+
+            {isVerifying && (
+              <View style={styles.verificationLoading}>
+
+                <ActivityIndicator
+                  size="large"
+                  color="#346699"
+                />
+
+                <Text style={styles.scannerDescription}>
+                  Weryfikowanie biletu...
+                </Text>
+
+              </View>
+            )}
+
+            {scanResult && (
+              <>
+
+                <View
+                  style={[
+                    styles.resultContainer,
+
+                    {
+                      backgroundColor: scanResult.isValid
+                        ? '#DCFCE7'
+                        : '#FEE2E2',
+                    },
+                  ]}>
+
+                  <Text
+                    style={[
+                      styles.resultIcon,
+
+                      {
+                        color: scanResult.isValid
+                          ? '#16A34A'
+                          : '#DC2626',
                       },
-                    }]
-                  );
-                }
-              }}
+                    ]}>
 
-            />
+                    {scanResult.isValid ? '✓' : '✕'}
+
+                  </Text>
+
+                  <Text style={styles.resultTitle}>
+                    {scanResult.title}
+                  </Text>
+
+                  <Text style={styles.resultMessage}>
+                    {scanResult.message}
+                  </Text>
+
+                </View>
+
+                <TouchableOpacity
+                  style={styles.verifyButton}
+                  onPress={scanAgain}>
+
+                  <Text style={styles.buttonText}>
+                    Skanuj kolejny bilet
+                  </Text>
+
+                </TouchableOpacity>
+
+              </>
+            )}
 
             <TouchableOpacity
               style={styles.closeScannerButton}
-              onPress={() => setIsScannerOpen(false)}
-            >
+              onPress={closeScanner}>
+
               <Text style={styles.buttonText}>
                 Zamknij aparat
               </Text>
-            </TouchableOpacity>
-          </View>
-        )}
 
-      </ScrollView>
+            </TouchableOpacity>
+
+          </View>
+
+        </View>
+
+      </Modal>
+
     </SafeAreaView>
   );
 };
@@ -387,9 +570,7 @@ const styles = StyleSheet.create({
   },
   cameraPreview: {
     width: '100%',
-    height: 350,
-    borderRadius: 12,
-    overflow: 'hidden',
+    height: '100%',
   },
   closeScannerButton: {
     backgroundColor: '#E74C3C',
@@ -397,6 +578,97 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     marginTop: 16,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+
+  scannerModal: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+    width: '100%',
+    maxWidth: 450,
+    alignSelf: 'center',
+  },
+
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1A1C1E',
+  },
+
+  modalClose: {
+    fontSize: 24,
+    color: '#64748B',
+    padding: 4,
+  },
+
+  scannerDescription: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+
+  cameraContainer: {
+    height: 300,
+    borderRadius: 12,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#000000',
+  },
+
+  scanFrame: {
+    position: 'absolute',
+    width: '65%',
+    aspectRatio: 1,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    borderRadius: 16,
+  },
+
+  verificationLoading: {
+    paddingVertical: 40,
+    gap: 20,
+    alignItems: 'center',
+  },
+
+  resultContainer: {
+    padding: 20,
+    borderRadius: 12,
+    marginBottom: 16,
+    alignItems: 'center',
+  },
+
+  resultIcon: {
+    fontSize: 48,
+    fontWeight: '700',
+  },
+
+  resultTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#1A1C1E',
+    marginVertical: 12,
+  },
+
+  resultMessage: {
+    fontSize: 14,
+    color: '#334155',
+    textAlign: 'center',
+    lineHeight: 22,
   },
 });
 

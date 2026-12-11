@@ -145,7 +145,12 @@ const handleActivateTicket = async () => {
     ]);
 
     setPurchasedTickets(
-      historyResponse.items.filter(ticket => !ticket.isValidated && !ticket.isExpired)
+      historyResponse.items.filter(ticket =>
+        !ticket.isValidated &&
+        !ticket.isExpired &&
+        !ticket.isTripCancelled &&
+        !ticket.isRefunded
+      )
     );
     setActiveTicket(activeResponse ?? []);
 

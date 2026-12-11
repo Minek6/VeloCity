@@ -28,6 +28,8 @@ import type {
 import apiService from '../api/apiService';
 import TripRouteMap from '../components/TripRouteMap';
 
+import {useAuthStore} from '../store/useAuthStore';
+
 type Props = NativeStackScreenProps<
   RootStackParamList,
   'ConnectionDetails'
@@ -68,6 +70,10 @@ export default function ConnectionDetailsScreen({
   const [showMap, setShowMap] = useState(false);
 
   const [retryCount, setRetryCount] = useState(0);
+
+  const isPassenger = useAuthStore(
+    state => state.user?.role === 'Passenger',
+  );
 
   useEffect(() => {
     let active = true;
@@ -384,7 +390,7 @@ export default function ConnectionDetailsScreen({
             }}
           />
 
-          {connection && (
+          {isPassenger && connection && (
 
             <View style={styles.footer}>
 

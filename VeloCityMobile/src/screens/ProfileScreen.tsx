@@ -13,6 +13,7 @@ interface ProfileScreenProps {
 
 export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   const { user, signOut } = useAuthStore();
+  const isPassenger = user?.role === 'Passenger';
   const [balance, setBalance] = useState<string>('0.00');
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const isFocused = useIsFocused();
@@ -23,21 +24,45 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   };
 
   useEffect(() => {
-      const fetchData = async () => {
-        setIsLoading(true);
-        try {
-          const walletResponse = await apiService.getBalance();
-          setBalance(Number(walletResponse.balance).toFixed(2));
-          }
-            catch (error) {
-          console.error('Błąd podczas pobierania danych pulpitu:', error);
-        } finally {
+    if (!isFocused || !isPassenger) {
+      setBalance('0.00');
+      setIsLoading(false);
+      return;
+    }
+
+    let active = true;
+
+    const fetchData = async () => {
+      setIsLoading(true);
+
+      try {
+        const walletResponse =
+          await apiService.getBalance();
+
+        if (active) {
+          setBalance(
+            Number(walletResponse.balance).toFixed(2),
+          );
+        }
+      } catch (error) {
+        console.error(
+          'Błąd pobierania salda:',
+          error,
+        );
+      } finally {
+        if (active) {
           setIsLoading(false);
         }
-      };
-  
-      if(isFocused) fetchData();
-    }, [isFocused]);
+      }
+    };
+
+    void fetchData();
+
+    return () => {
+      active = false;
+    };
+
+  }, [isFocused, isPassenger]);
 
   if (!user) return null;
 
@@ -51,33 +76,91 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
         </View>
         <Text style={styles.userName}>{user.name}</Text>
         <Text style={styles.userRole}>
-          Rola: {user.role === 'User' ? 'Pasażer' : user.role}
+          Rola: {
+            user.role === 'Passenger'
+              ? 'Pasażer'
+              : user.role === 'Driver'
+                ? 'Kierowca'
+                : user.role === 'Admin'
+                  ? 'Administrator'
+                  : 'Nieznana'
+          }
         </Text>
       </View>
 
-      <View style={styles.walletCard}>
-        <Text style={styles.walletLabel}>Stan Twojego konta</Text>
-        <Text style={styles.walletBalance}>{balance} PLN</Text>
+      {isPassenger && (
+      <>
+        <View style={styles.walletCard}>
 
-        <TouchableOpacity
-          style={styles.depositButton}
-          onPress={() => navigation.navigate('Main', { screen: 'PaymentHistory', params: {screen: 'WalletTab'} })}
-        >
-          <Text style={styles.depositButtonText}>Doładuj konto</Text>
-        </TouchableOpacity>
-      </View>
+          <Text style={styles.walletLabel}>
+            Stan Twojego konta
+          </Text>
 
-      <View style={styles.actionsContainer}>
-        <TouchableOpacity style={styles.actionRow} onPress={() => navigation.navigate('Main', { screen: 'Dashboard' })}>
-          <Text style={styles.actionText}>Moje Bilety</Text>
-          <Text style={styles.arrowIcon}>→</Text>
-        </TouchableOpacity>
+          <Text style={styles.walletBalance}>
+            {isLoading ? 'Ładowanie...' : `${balance} PLN`}
+          </Text>
 
-        <TouchableOpacity style={styles.actionRow} onPress={() => navigation.navigate('Main', {screen: 'PaymentHistory', params: { screen: 'HistoryTab' }})}>
-          <Text style={styles.actionText}>Historia Transakcji</Text>
-          <Text style={styles.arrowIcon}>→</Text>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            style={styles.depositButton}
+            onPress={() =>
+              navigation.navigate('Main', {
+                screen: 'PaymentHistory',
+                params: {
+                  screen: 'WalletTab',
+                },
+              })
+            }>
+
+            <Text style={styles.depositButtonText}>
+              Doładuj konto
+            </Text>
+
+          </TouchableOpacity>
+
+        </View>
+
+        <View style={styles.actionsContainer}>
+
+          <TouchableOpacity
+            style={styles.actionRow}
+            onPress={() =>
+              navigation.navigate('TicketHistory')
+            }>
+
+            <Text style={styles.actionText}>
+              Moje bilety
+            </Text>
+
+            <Text style={styles.arrowIcon}>
+              →
+            </Text>
+
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionRow}
+            onPress={() =>
+              navigation.navigate('Main', {
+                screen: 'PaymentHistory',
+                params: {
+                  screen: 'HistoryTab',
+                },
+              })
+            }>
+
+            <Text style={styles.actionText}>
+              Historia transakcji
+            </Text>
+
+            <Text style={styles.arrowIcon}>
+              →
+            </Text>
+
+          </TouchableOpacity>
+
+        </View>
+      </>
+    )}
 
       <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
         <Text style={styles.logoutButtonText}>Wyloguj się</Text>

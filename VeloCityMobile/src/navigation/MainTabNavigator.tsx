@@ -1,19 +1,40 @@
 import React from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import Icon, { IoniconsIconName } from '@react-native-vector-icons/ionicons';
-import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { RootStackParamList } from './types';
+
+import {
+  createBottomTabNavigator,
+} from '@react-navigation/bottom-tabs';
+
+import Icon, {
+  IoniconsIconName,
+} from '@react-native-vector-icons/ionicons';
+
+import {useNavigation} from '@react-navigation/native';
+
+import type {
+  NativeStackNavigationProp,
+} from '@react-navigation/native-stack';
+
+import type {
+  RootStackParamList,
+} from './types';
+
+import {useAuthStore} from '../store/useAuthStore';
+
 import DashboardScreen from '../screens/DashboardScreen';
-import RoutesScreen from '../screens/RoutesScreen';
-import WalletTabNavigator from '../navigation/WalletTabNavigator'; 
+
+import WalletTabNavigator from './WalletTabNavigator';
+
 import ProfileScreen from '../screens/ProfileScreen';
+
 import MapScreen from '../screens/MapScreen';
-import ConnectionSearchScreen from '../screens/ConnectionSearchScreen';
+
+import ConnectionSearchScreen
+  from '../screens/ConnectionSearchScreen';
 
 const Tab = createBottomTabNavigator();
 
-type RootNavigation = NativeStackNavigationProp<RootStackParamList>;
+type RootNavigation =
+  NativeStackNavigationProp<RootStackParamList>;
 
 function ConnectionSearchTab(): React.JSX.Element {
   const navigation = useNavigation<RootNavigation>();
@@ -32,53 +53,94 @@ function ConnectionSearchTab(): React.JSX.Element {
 }
 
 const MainTabNavigator = () => {
+
+  const role = useAuthStore(
+    state => state.user?.role,
+  );
+
+  const isPassenger = role === 'Passenger';
+
   return (
     <Tab.Navigator
-      screenOptions={({ route }) => ({
+      key={role}
+      screenOptions={({route}) => ({
         headerShown: false,
-        tabBarActiveTintColor: "#346699",
+
+        tabBarActiveTintColor: '#346699',
+
         tabBarInactiveTintColor: 'gray',
-        tabBarIcon: ({ color, size }) => {
-          var iconName: IoniconsIconName = 'home-outline';
 
-          if (route.name === 'Dashboard') iconName = 'home-outline';
-          else if (route.name === 'Routes') iconName = 'git-branch-outline';
-          else if (route.name === 'Map') iconName = 'map-outline';
-          else if (route.name === 'PaymentHistory') iconName = 'wallet-outline';
-          else if (route.name === 'Profile') iconName = 'person-outline';
+        tabBarIcon: ({color, size}) => {
 
-          return <Icon name={iconName} size={size} color={color} />;
+          let iconName: IoniconsIconName =
+            'home-outline';
+
+          switch (route.name) {
+            case 'Dashboard':
+              iconName = 'home-outline';
+              break;
+
+            case 'Routes':
+              iconName = 'git-branch-outline';
+              break;
+
+            case 'Map':
+              iconName = 'map-outline';
+              break;
+
+            case 'PaymentHistory':
+              iconName = 'wallet-outline';
+              break;
+
+            case 'Profile':
+              iconName = 'person-outline';
+              break;
+          }
+
+          return (
+            <Icon
+              name={iconName}
+              size={size}
+              color={color}
+            />
+          );
         },
-      })}
-    >
+      })}>
+
       <Tab.Screen
         name="Dashboard"
         component={DashboardScreen}
-        options={{ title: 'Pulpit' }}
+        options={{title: 'Pulpit'}}
       />
-      <Tab.Screen
-        name="Routes"
-        component={ConnectionSearchTab}
-        options={{ title: 'Połączenia' }}
-      />
-          
+
+      {isPassenger && (
+        <Tab.Screen
+          name="Routes"
+          component={ConnectionSearchTab}
+          options={{title: 'Połączenia'}}
+        />
+      )}
+
       <Tab.Screen
         name="Map"
         component={MapScreen}
-        options={{ title: 'Mapa' }}
+        options={{title: 'Mapa'}}
       />
 
-      <Tab.Screen
-        name="PaymentHistory"
-        component={WalletTabNavigator}
-        options={{ title: 'Portfel' }} 
-      />
-      
+      {isPassenger && (
+        <Tab.Screen
+          name="PaymentHistory"
+          component={WalletTabNavigator}
+          options={{title: 'Portfel'}}
+        />
+      )}
+
       <Tab.Screen
         name="Profile"
         component={ProfileScreen}
-        options={{ title: 'Profil' }}
+        options={{title: 'Profil'}}
       />
+
     </Tab.Navigator>
   );
 };

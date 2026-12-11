@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VeloCity.Api.Common.Pagination;
+using VeloCity.Api.Models.Enums;
 using VeloCity.Api.Features.Payment.Commands.TopUpBalance;
 using VeloCity.Api.Features.Payment.Queries.GetBalance;
 using VeloCity.Api.Features.Payment.Queries.GetPayment;
@@ -11,7 +12,7 @@ namespace VeloCity.Api.Controllers;
 
 [ApiController]
 [Route("[controller]")]
-[Authorize]
+[Authorize(Roles = nameof(UserRole.Passenger))]
 public class PaymentsController(IMediator mediator) : ControllerBase
 {
     //top-up

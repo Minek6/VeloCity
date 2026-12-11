@@ -5,6 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Security.Claims;
 using VeloCity.Api.Common.Interfaces;
 using VeloCity.Api.Common.Services.Currency;
 using VeloCity.Api.Common.Services.Qr;
@@ -29,6 +30,50 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+        };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var userIdClaim = context.Principal?
+                    .FindFirstValue(
+                        ClaimTypes.NameIdentifier);
+
+                var tokenRole = context.Principal?
+                    .FindFirstValue(ClaimTypes.Role);
+
+                if (!int.TryParse(userIdClaim, out var userId))
+                {
+                    context.Fail("Invalid user ID.");
+                    return;
+                }
+
+                var db = context.HttpContext.RequestServices
+                    .GetRequiredService<ApplicationDbContext>();
+
+                var user = await db.Users
+                    .AsNoTracking()
+                    .Where(u => u.Id == userId)
+                    .Select(u => new
+                    {
+                        u.IsActive,
+                        u.Role
+                    })
+                    .FirstOrDefaultAsync(
+                        context.HttpContext.RequestAborted);
+
+                if (user is null || !user.IsActive)
+                {
+                    context.Fail("User account is inactive.");
+                    return;
+                }
+
+                if (user.Role.ToString() != tokenRole)
+                {
+                    context.Fail("User permissions have changed.");
+                }
+            }
         };
     });
 

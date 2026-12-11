@@ -123,7 +123,7 @@ public class TicketsController(
 
     #region Tickets
     // Passenger buy ticket
-    [Authorize]
+    [Authorize(Roles = nameof(UserRole.Passenger))]
     [HttpPost("purchase")]
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -135,6 +135,7 @@ public class TicketsController(
 
     // Passenger ticket validation
     [Authorize]
+    [Authorize(Roles = nameof(UserRole.Passenger))]
     [HttpPatch("{id}/validate")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -149,6 +150,7 @@ public class TicketsController(
 
     // get my active tickets
     [Authorize]
+    [Authorize(Roles = nameof(UserRole.Passenger))]
     [HttpGet("my/active")]
     [ProducesResponseType(typeof(List<TicketDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyActiveTickets()
@@ -159,6 +161,7 @@ public class TicketsController(
 
     // My tickets - paginated
     [Authorize]
+    [Authorize(Roles = nameof(UserRole.Passenger))]
     [HttpGet("my/history")]
     [ProducesResponseType(typeof(PaginatedList<TicketDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMyTicketsHistory([FromQuery] GetMyTicketsHistoryQuery query)
@@ -225,6 +228,7 @@ public class TicketsController(
     }
 
     [Authorize]
+    [Authorize(Roles = nameof(UserRole.Passenger))]
     [HttpGet("{ticketId:int}/qr")]
     public async Task<IActionResult> GetTicketQr(
         int ticketId,
@@ -276,7 +280,7 @@ public class TicketsController(
 
 public record VerifyQrRequest(string Token);
 
-    [Authorize(Roles = "Admin,Controller,Driver")]
+    [Authorize(Roles = "Admin,Driver")]
     [HttpPost("verify-qr")]
     public async Task<IActionResult> VerifyQr(
         [FromBody] VerifyQrRequest request,

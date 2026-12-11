@@ -24,8 +24,19 @@ function RootNavigator(): React.JSX.Element {
         {isLoggedIn ? (
           <>
             <Stack.Screen name="Main" component={MainTabNavigator} />
-            <Stack.Screen name="PurchaseTicket" component={PurchaseTicketScreen} />
-            <Stack.Screen name="TicketHistory" component={TicketHistoryScreen} />
+            {role === 'Passenger' && (
+              <>
+                <Stack.Screen
+                  name="PurchaseTicket"
+                  component={PurchaseTicketScreen}
+                />
+
+                <Stack.Screen
+                  name="TicketHistory"
+                  component={TicketHistoryScreen}
+                />
+              </>
+            )}
             <Stack.Screen name="ConnectionDetails" component={ConnectionDetailsScreen} />
             {role === 'Driver' && (
               <Stack.Screen
