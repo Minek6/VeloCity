@@ -33,7 +33,6 @@ const DriverDashboard = ({ navigation }: any) => {
     const fetchVehicles = async () => {
       try {
         const response = await apiService.getVehicles();
-        console.log('POJAZDY Z API:', JSON.stringify(response, null, 2));
         setVehicles(response ?? []);
       } catch (error) {
         console.error('Błąd pobierania pojazdów:', error);

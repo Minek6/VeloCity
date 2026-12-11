@@ -4,8 +4,12 @@
 @using VeloCity.Admin.Models.Tables
 @using VeloCity.Admin.Components.Shared
 @using VeloCity.Admin.ViewModels
-@attribute [Authorize(Policy = "AdminOnly")]
+@using Microsoft.AspNetCore.Hosting
+@using Microsoft.Extensions.Hosting
+
 @inject TicketsViewModel ViewModel
+
+@attribute [Authorize(Policy = "AdminOnly")]
 
 <PageTitle>Sprzedane bilety — VeloCity.Admin</PageTitle>
 
@@ -346,6 +350,10 @@
                     </div>
                 </div>
             }
+
+            <TicketQrPreview
+                @key="ticket.Id"
+                TicketId="@ticket.Id" />
 
             <hr class="my-4" />
 

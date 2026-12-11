@@ -1,0 +1,26 @@
+.qr-preview-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background-color: #f8fafc;
+    border-radius: 12px;
+}
+
+.qr-preview-image {
+    width: 240px;
+    max-width: 100%;
+    height: auto;
+    background-color: #ffffff;
+    padding: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.qr-countdown {
+    color: #d97706;
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}

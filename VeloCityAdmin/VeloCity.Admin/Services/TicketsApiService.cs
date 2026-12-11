@@ -81,4 +81,42 @@ public sealed class TicketsApiService(
         response.EnsureSuccessStatusCode();
     }
 
+    public async Task<TicketQrPreviewDto>
+        GetQrPreviewAsync(
+            int ticketId,
+            CancellationToken ct = default)
+    {
+        using var client =
+            await apiClientFactory.CreateAsync();
+
+        using var response = await client.PostAsync(
+            $"tickets/{ticketId}/qr-preview",
+            null,
+            ct);
+
+        if (response.StatusCode ==
+            System.Net.HttpStatusCode.Conflict)
+        {
+            throw new InvalidOperationException(
+                "Bilet nie jest obecnie ważny.");
+        }
+
+        if (response.StatusCode ==
+            System.Net.HttpStatusCode.NotFound)
+        {
+            throw new InvalidOperationException(
+                "Bilet lub funkcja podglądu QR " +
+                "jest niedostępna.");
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content
+            .ReadFromJsonAsync<TicketQrPreviewDto>(
+                cancellationToken: ct)
+
+            ?? throw new InvalidOperationException(
+                "API zwróciło pustą odpowiedź.");
+    }
+
 }

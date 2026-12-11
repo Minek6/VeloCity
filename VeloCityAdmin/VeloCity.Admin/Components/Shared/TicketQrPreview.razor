@@ -1,0 +1,250 @@
+@using VeloCity.Admin.Models.Dto
+@using VeloCity.Admin.Services
+
+@inject TicketsApiService TicketsApi
+
+@implements IDisposable
+
+<div class="card border mt-4">
+
+    <div class="card-body">
+
+        <div class="d-flex justify-content-between
+                    align-items-center mb-3">
+
+            <h5 class="mb-0">
+                Kod QR biletu
+            </h5>
+        </div>
+
+        <p class="text-muted small">
+            Wygeneruj aktualny kod QR umożliwiający
+            weryfikację ważności biletu.
+        </p>
+
+        @if (ErrorMessage is not null)
+        {
+            <div class="alert alert-danger">
+                @ErrorMessage
+            </div>
+        }
+
+        @if (Preview is not null)
+        {
+            <div class="qr-preview-container">
+
+                <img
+                    src="@($"data:image/png;base64,{Preview.ImageBase64}")"
+                    class="qr-preview-image"
+                    alt="Kod QR biletu" />
+
+                <div class="text-muted mt-2">
+                    Kod ważny jeszcze:
+                </div>
+
+                <div class="qr-countdown">
+                    @RemainingSeconds s
+                </div>
+
+            </div>
+        }
+        else if (HasExpired)
+        {
+            <div class="alert alert-warning">
+                Kod QR wygasł.
+                Wygeneruj nowy kod.
+            </div>
+        }
+
+        <div class="d-flex gap-2
+                    justify-content-center mt-3">
+
+            <button type="button"
+                    class="btn btn-primary"
+                    disabled="@IsLoading"
+                    @onclick="GenerateAsync">
+
+                @(IsLoading
+                    ? "Generowanie..."
+                    : Preview is null
+                        ? "Generuj kod QR"
+                        : "Wygeneruj ponownie")
+
+            </button>
+
+            @if (Preview is not null)
+            {
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        @onclick="HideQr">
+                    Ukryj kod
+                </button>
+            }
+
+        </div>
+
+    </div>
+
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public int TicketId { get; set; }
+
+    private TicketQrPreviewDto? Preview;
+
+    private bool IsLoading;
+    private bool HasExpired;
+
+    private string? ErrorMessage;
+
+    private int RemainingSeconds;
+
+    private int _generation;
+
+    private bool _disposed;
+
+    private readonly CancellationTokenSource
+        _lifetime = new();
+
+    private async Task GenerateAsync()
+    {
+        if (IsLoading || _disposed)
+            return;
+
+        var generation = ++_generation;
+
+        var ct = _lifetime.Token;
+
+        IsLoading = true;
+        HasExpired = false;
+        ErrorMessage = null;
+
+        Preview = null;
+        RemainingSeconds = 0;
+
+        try
+        {
+            var result =
+                await TicketsApi.GetQrPreviewAsync(
+                    TicketId, ct);
+
+            if (_disposed ||
+                generation != _generation)
+            {
+                return;
+            }
+
+            var remaining = (int)Math.Ceiling(
+                (result.ExpiresAt -
+                 DateTimeOffset.UtcNow)
+                    .TotalSeconds);
+
+            if (remaining <= 0)
+            {
+                HasExpired = true;
+                return;
+            }
+
+            Preview = result;
+            RemainingSeconds = remaining;
+
+            _ = RunCountdownAsync(
+                result.ExpiresAt,
+                generation,
+                ct);
+        }
+        catch (OperationCanceledException)
+            when (ct.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed &&
+                generation == _generation)
+            {
+                ErrorMessage = ex.Message;
+            }
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                IsLoading = false;
+            }
+        }
+    }
+
+    private async Task RunCountdownAsync(
+        DateTimeOffset expiresAt,
+        int generation,
+        CancellationToken ct)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(
+                TimeSpan.FromSeconds(1));
+
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                if (_disposed ||
+                    generation != _generation)
+                {
+                    return;
+                }
+
+                var remaining = Math.Max(
+                    0,
+                    (int)Math.Ceiling(
+                        (expiresAt -
+                         DateTimeOffset.UtcNow)
+                            .TotalSeconds));
+
+                await InvokeAsync(() =>
+                {
+                    if (_disposed ||
+                        generation != _generation)
+                    {
+                        return;
+                    }
+
+                    RemainingSeconds = remaining;
+
+                    if (remaining == 0)
+                    {
+                        Preview = null;
+                        HasExpired = true;
+                    }
+
+                    StateHasChanged();
+                });
+
+                if (remaining == 0)
+                    return;
+            }
+        }
+        catch (OperationCanceledException)
+            when (ct.IsCancellationRequested)
+        {
+        }
+    }
+
+    private void HideQr()
+    {
+        _generation++;
+
+        Preview = null;
+        HasExpired = false;
+        RemainingSeconds = 0;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+
+        _generation++;
+
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

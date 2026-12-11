@@ -1,4 +1,5 @@
 using MediatR;
+using QRCoder;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VeloCity.Api.Common.Pagination;
@@ -185,7 +186,6 @@ public class TicketsController(
         return Ok(result);
     }
 
-
     // For inspector ticket verify - in this system inspector == driver
     [Authorize(Roles = nameof(UserRole.Driver))]
     [HttpGet("{id}/verify")]
@@ -227,7 +227,6 @@ public class TicketsController(
         return NoContent();
     }
 
-    [Authorize]
     [Authorize(Roles = nameof(UserRole.Passenger))]
     [HttpGet("{ticketId:int}/qr")]
     public async Task<IActionResult> GetTicketQr(
@@ -276,10 +275,88 @@ public class TicketsController(
         });
     }
 
+    public record VerifyQrRequest(string Token);
 
+        // ADMIN ONLY: ticket QR preview for testing
+    [Authorize(Roles = nameof(UserRole.Admin))]
+    [HttpPost("{ticketId:int}/qr-preview")]
+    [ResponseCache(
+        NoStore = true,
+        Location = ResponseCacheLocation.None)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> GetTicketQrPreview(
+        int ticketId,
 
-public record VerifyQrRequest(string Token);
+        [FromServices]
+        ApplicationDbContext context,
 
+        [FromServices]
+        TicketQrService qrService,
+
+        [FromServices]
+        ILogger<TicketsController> logger,
+
+        CancellationToken ct)
+    {
+        var ticket = await context.Tickets
+            .AsNoTracking()
+            .Where(t => t.Id == ticketId)
+            .ToTicketDto(context)
+            .FirstOrDefaultAsync(ct);
+
+        if (ticket is null)
+        {
+            return NotFound();
+        }
+
+        var now = DateTime.UtcNow;
+
+        if (ticket.IsTripCancelled ||
+            ticket.IsRefunded ||
+            ticket.IsExpired ||
+            !ticket.IsValidated ||
+            ticket.ValidFrom is null ||
+            ticket.ValidFrom > now ||
+            ticket.ValidTo is null ||
+            ticket.ValidTo <= now)
+        {
+            return Conflict(new
+            {
+                message =
+                    "Bilet nie jest obecnie ważny."
+            });
+        }
+
+        var token = qrService.Generate(
+            ticket.Id,
+            out var expiresAt);
+
+        var pngBytes = PngByteQRCodeHelper.GetQRCode(
+            token,
+            QRCodeGenerator.ECCLevel.M,
+            10);
+
+        logger.LogInformation(
+            "Administrator {AdminId} wygenerował " +
+            "testowy kod QR biletu {TicketId}.",
+            User.FindFirstValue(
+                ClaimTypes.NameIdentifier),
+            ticket.Id);
+
+        return Ok(new
+        {
+            ticketId = ticket.Id,
+
+            imageBase64 =
+                Convert.ToBase64String(pngBytes),
+
+            expiresAt
+        });
+    }
+
+    // ADMIN or DRIVER: verify ticket QR
     [Authorize(Roles = "Admin,Driver")]
     [HttpPost("verify-qr")]
     public async Task<IActionResult> VerifyQr(

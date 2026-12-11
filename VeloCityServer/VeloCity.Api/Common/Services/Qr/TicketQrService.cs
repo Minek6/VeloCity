@@ -27,16 +27,29 @@ public sealed class TicketQrService
 
     public string Generate(int ticketId)
     {
-        var expiresAt = DateTimeOffset.UtcNow.AddSeconds(60)
+        return Generate(ticketId, out _);
+    }
+
+    public string Generate(
+        int ticketId,
+        out DateTimeOffset expiresAtUtc)
+    {
+        var expiresAt = DateTimeOffset.UtcNow
+            .AddSeconds(60)
             .ToUnixTimeSeconds();
 
-        var payload = JsonSerializer.SerializeToUtf8Bytes(new
-        {
-            ticketId,
-            expiresAt
-        });
+        expiresAtUtc =
+            DateTimeOffset.FromUnixTimeSeconds(expiresAt);
 
-        var encodedPayload = WebEncoders.Base64UrlEncode(payload);
+        var payload = JsonSerializer.SerializeToUtf8Bytes(
+            new
+            {
+                ticketId,
+                expiresAt
+            });
+
+        var encodedPayload =
+            WebEncoders.Base64UrlEncode(payload);
 
         var signedData = $"v1.{encodedPayload}";
 
@@ -44,7 +57,8 @@ public sealed class TicketQrService
             _secret,
             Encoding.UTF8.GetBytes(signedData));
 
-        return $"{signedData}.{WebEncoders.Base64UrlEncode(signature)}";
+        return $"{signedData}." +
+            WebEncoders.Base64UrlEncode(signature);
     }
 
     public bool TryVerify(string token, out int ticketId)
