@@ -98,6 +98,19 @@ public class ChangeTripStatusHandler(
                             "Kurs nie jest w trakcie realizacji.");
                     }
 
+                    if (!isAdmin &&
+                        (
+                            !trip.ActualStartAt.HasValue ||
+                            trip.PlannedStopTimes.Count < 2 ||
+                            TripStopProgress.GetNextAction(
+                                trip.PlannedStopTimes) is not null
+                        ))
+                    {
+                        throw new ConflictException(
+                            "Nie można zakończyć kursu przed " +
+                            "obsłużeniem wszystkich przystanków.");
+                    }
+
                     trip.ActualEndAt = now;
                     break;
 
