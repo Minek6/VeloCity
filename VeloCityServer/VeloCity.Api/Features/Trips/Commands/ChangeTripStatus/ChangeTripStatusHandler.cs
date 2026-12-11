@@ -5,6 +5,7 @@ using Npgsql;
 using VeloCity.Api.Common.Exceptions;
 using VeloCity.Api.Features.Tickets.Services;
 using VeloCity.Api.Features.ServiceCalendars.Services;
+using VeloCity.Api.Features.Trips.Services;
 using VeloCity.Api.Models;
 using VeloCity.Api.Models.Data;
 using VeloCity.Api.Models.Enums;
@@ -29,6 +30,7 @@ public class ChangeTripStatusHandler(
                 .Include(t => t.Vehicle)
                 .Include(t => t.Driver)
                 .Include(t => t.PlannedStopTimes)
+                    .ThenInclude(st => st.ActualStopTime)
                 .Include(t => t.ScheduledTrip)
                     .ThenInclude(st => st.Route)
                         .ThenInclude(r => r.Line)

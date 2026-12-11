@@ -46,10 +46,24 @@ export interface DriverTripStopDto {
 
   arrivalAt: string;
   departureAt: string;
+
+  actualArrivalAt: string | null;
+  actualDepartureAt: string | null;
+
+  arrivalDelayMinutes: number | null;
+  departureDelayMinutes: number | null;
+}
+
+export interface DriverTripNextActionDto {
+  routeStopId: number;
+  action: 'Arrival' | 'Departure';
 }
 
 export interface DriverTripDetailsDto {
   trip: TripDto;
   stops: DriverTripStopDto[];
   geometry: RouteGeometryDto | null;
+
+  nextAction: DriverTripNextActionDto | null;
+  canComplete: boolean;
 }

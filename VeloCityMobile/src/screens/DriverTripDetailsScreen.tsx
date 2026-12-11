@@ -1,5 +1,6 @@
 import React, {
   useCallback,
+  useRef,
   useState,
 } from 'react';
 
@@ -11,6 +12,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Alert,
 } from 'react-native';
 
 import {useFocusEffect} from '@react-navigation/native';
@@ -74,6 +76,47 @@ function formatDate(value: string): string {
     .join('.');
 }
 
+function formatActualTime(value: string): string {
+  return new Date(value).toLocaleString('pl-PL', {
+    timeZone: 'Europe/Warsaw',
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+function formatDelay(value: number | null): string {
+  if (value === null) {
+    return '';
+  }
+
+  if (value === 0) {
+    return 'Punktualnie';
+  }
+
+  return value > 0
+    ? `+${value} min`
+    : `${value} min`;
+}
+
+function getDelayColor(
+  value: number | null,
+): string {
+  if (value === null) {
+    return '#64748B';
+  }
+
+  if (value === 0) {
+    return '#16A34A';
+  }
+
+  return value > 0
+    ? '#D97706'
+    : '#DC2626';
+}
+
 export default function DriverTripDetailsScreen({
   route,
 }: Props) {
@@ -98,7 +141,6 @@ export default function DriverTripDetailsScreen({
 
       setLoading(true);
       setError(null);
-      setDetails(null);
 
       const loadDetails = async () => {
         try {
@@ -137,9 +179,105 @@ export default function DriverTripDetailsScreen({
     setReloadVersion(value => value + 1);
   };
 
+  const recordEvent = async (
+    routeStopId: number,
+    action: 'Arrival' | 'Departure',
+  ) => {
+    if (busyRef.current || loading) {
+      return;
+    }
+
+    busyRef.current = true;
+    setBusy(true);
+
+    try {
+      if (action === 'Arrival') {
+        await apiService.recordTripArrival(
+          tripId,
+          routeStopId,
+        );
+      } else {
+        await apiService.recordTripDeparture(
+          tripId,
+          routeStopId,
+        );
+      }
+    } catch (err) {
+      Alert.alert(
+        'Nie udało się zapisać zdarzenia',
+        err instanceof Error
+          ? err.message
+          : 'Wystąpił nieoczekiwany błąd.',
+      );
+    } finally {
+      setLoading(true);
+      reload();
+
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const completeTrip = () => {
+    Alert.alert(
+      'Zakończenie kursu',
+      'Czy na pewno zakończyć realizację?',
+      [
+        {
+          text: 'Wróć',
+          style: 'cancel',
+        },
+        {
+          text: 'Zakończ',
+          onPress: async () => {
+            if (busyRef.current || loading) {
+              return;
+            }
+
+            busyRef.current = true;
+            setBusy(true);
+
+            try {
+              await apiService.completeTrip(tripId);
+            } catch (err) {
+              Alert.alert(
+                'Błąd',
+                err instanceof Error
+                  ? err.message
+                  : 'Nie udało się zakończyć kursu.',
+              );
+            } finally {
+              setLoading(true);
+              reload();
+
+              busyRef.current = false;
+              setBusy(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const trip = details?.trip;
 
   const stops = details?.stops ?? [];
+
+  const nextAction = details?.nextAction;
+
+  const nextStopIndex = stops.findIndex(
+    stop => stop.routeStopId ===
+      nextAction?.routeStopId,
+  );
+
+  const nextStop =
+    nextStopIndex >= 0
+      ? stops[nextStopIndex]
+      : null;
+
+  const [busy, setBusy] = useState(false);
+
+  const busyRef = useRef(false);
 
   return (
     <SafeAreaView
@@ -148,15 +286,20 @@ export default function DriverTripDetailsScreen({
 
       <ScrollView
         contentContainerStyle={styles.content}
+        style={{flex: 1}}
         refreshControl={
           <RefreshControl
             refreshing={loading}
-            onRefresh={reload}
+            onRefresh={() => {
+              if (!busyRef.current) {
+                reload();
+              }
+            }}
             colors={['#346699']}
           />
         }>
 
-        {loading && (
+        {loading && !details && (
           <ActivityIndicator
             color="#346699"
             size="large"
@@ -180,7 +323,7 @@ export default function DriverTripDetailsScreen({
           </View>
         )}
 
-        {!loading && trip && details && (
+        {trip && details && !error && (
           <>
             <View style={styles.card}>
 
@@ -281,6 +424,20 @@ export default function DriverTripDetailsScreen({
 
                 const isLast =
                   index === stops.length - 1;
+                
+                const isNext =
+                  details.nextAction?.routeStopId ===
+                    stop.routeStopId;
+
+                const isServed =
+                  isFirst
+                    ? Boolean(stop.actualDepartureAt)
+                    : isLast
+                      ? Boolean(stop.actualArrivalAt)
+                      : Boolean(
+                          stop.actualArrivalAt &&
+                          stop.actualDepartureAt,
+                        );
 
                 return (
                   <View
@@ -342,18 +499,170 @@ export default function DriverTripDetailsScreen({
                         )}
                       </Text>
 
+                      {stop.actualArrivalAt && (
+                        <Text
+                          style={[
+                            styles.actualTime,
+                            {
+                              color: getDelayColor(
+                                stop.arrivalDelayMinutes,
+                              ),
+                            },
+                          ]}>
+
+                          Rzeczywisty przyjazd:{' '}
+                          {formatActualTime(stop.actualArrivalAt)}
+                          {' · '}
+                          {formatDelay(stop.arrivalDelayMinutes)}
+
+                        </Text>
+                      )}
+
+                      {stop.actualDepartureAt && (
+                        <Text
+                          style={[
+                            styles.actualTime,
+                            {
+                              color: getDelayColor(
+                                stop.departureDelayMinutes,
+                              ),
+                            },
+                          ]}>
+
+                          Rzeczywisty odjazd:{' '}
+                          {formatActualTime(stop.actualDepartureAt)}
+                          {' · '}
+                          {formatDelay(stop.departureDelayMinutes)}
+
+                        </Text>
+                      )}
+
+                      {isServed && (
+                        <Text style={styles.servedText}>
+                          Przystanek obsłużony
+                        </Text>
+                      )}
+
+                      {isNext && (
+                        <Text style={styles.nextStopText}>
+                          Następny przystanek
+                        </Text>
+                      )}
+
                     </View>
 
                   </View>
                 );
               })}
 
+              {details.canComplete && (
+                <TouchableOpacity
+                  disabled={busy || loading}
+                  style={[
+                    styles.completeButton,
+                    busy && {opacity: 0.5},
+                  ]}
+                  onPress={completeTrip}>
+
+                  <Text style={styles.recordButtonText}>
+                    Zakończ realizację kursu
+                  </Text>
+
+                </TouchableOpacity>
+              )}
+
             </View>
           </>
         )}
 
       </ScrollView>
+      
+      {trip?.status === 'InProgress' &&
+        !error &&
+        nextStop &&
+        nextAction && (
 
+          <View style={styles.bottomPanel}>
+
+            <Text style={styles.bottomLabel}>
+              {nextAction.action === 'Arrival'
+                ? 'NASTĘPNY PRZYSTANEK'
+                : 'OCZEKIWANIE NA ODJAZD'}
+              {' · '}
+              {nextStopIndex + 1}/{stops.length}
+            </Text>
+
+            <Text style={styles.bottomStopName}>
+              {nextStop.stopName}
+            </Text>
+
+            <Text style={styles.bottomTime}>
+
+              {nextAction.action === 'Arrival'
+                ? 'Planowany przyjazd: '
+                : 'Planowany odjazd: '}
+
+              {formatTime(
+                nextAction.action === 'Arrival'
+                  ? nextStop.arrivalAt
+                  : nextStop.departureAt,
+                trip.date,
+              )}
+
+            </Text>
+
+            <TouchableOpacity
+              disabled={busy || loading}
+              style={[
+                styles.recordButton,
+                (busy || loading) && {opacity: 0.5},
+              ]}
+              onPress={() =>
+                recordEvent(
+                  nextAction.routeStopId,
+                  nextAction.action,
+                )
+              }>
+
+              <Text style={styles.recordButtonText}>
+
+                {busy || loading
+                  ? 'Zapisywanie...'
+                  : nextAction.action === 'Arrival'
+                    ? 'Zarejestruj przyjazd'
+                    : 'Zarejestruj odjazd'}
+
+              </Text>
+
+            </TouchableOpacity>
+
+          </View>
+      )}
+
+      {details?.canComplete && !error && (
+
+        <View style={styles.bottomPanel}>
+
+          <Text style={styles.bottomStopName}>
+            Wszystkie przystanki obsłużone
+          </Text>
+
+          <TouchableOpacity
+            disabled={busy || loading}
+            style={[
+              styles.completeButton,
+              (busy || loading) && {opacity: 0.5},
+            ]}
+            onPress={completeTrip}>
+
+            <Text style={styles.recordButtonText}>
+              Zakończ realizację kursu
+            </Text>
+
+          </TouchableOpacity>
+
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -500,5 +809,82 @@ const styles = StyleSheet.create({
 
   loader: {
     marginVertical: 24,
+  },
+  
+  actualTime: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 6,
+  },
+
+  servedText: {
+    color: '#16A34A',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 8,
+  },
+
+  nextStopContainer: {
+    backgroundColor: '#EFF6FF',
+    padding: 12,
+    borderRadius: 10,
+    marginTop: 12,
+  },
+
+  nextStopText: {
+    color: '#346699',
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+
+  recordButton: {
+    backgroundColor: '#346699',
+    padding: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+
+  recordButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  completeButton: {
+    backgroundColor: '#16A34A',
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+
+  bottomPanel: {
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    padding: 16,
+    elevation: 8,
+  },
+
+  bottomLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+    letterSpacing: 0.8,
+    marginBottom: 6,
+  },
+
+  bottomStopName: {
+    fontSize: 21,
+    fontWeight: '700',
+    color: '#1A1C1E',
+    marginBottom: 6,
+  },
+
+  bottomTime: {
+    fontSize: 14,
+    color: '#64748B',
+    marginBottom: 12,
   },
 });

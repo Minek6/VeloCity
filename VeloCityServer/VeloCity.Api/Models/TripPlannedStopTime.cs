@@ -17,4 +17,6 @@ public class TripPlannedStopTime
     public virtual Trip Trip { get; set; } = null!;
 
     public virtual RouteStop RouteStop { get; set; } = null!;
+
+    public virtual TripActualStopTime? ActualStopTime { get; set; }
 }

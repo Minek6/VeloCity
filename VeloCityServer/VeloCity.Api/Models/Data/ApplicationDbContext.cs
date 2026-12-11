@@ -24,6 +24,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TicketValidityAdjustment> TicketValidityAdjustments => Set<TicketValidityAdjustment>();
     public DbSet<TripPlannedStopTime> TripPlannedStopTimes => Set<TripPlannedStopTime>();
     public DbSet<TicketRefund> TicketRefunds => Set<TicketRefund>();
+    public DbSet<TripActualStopTime> TripActualStopTimes => Set<TripActualStopTime>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -268,6 +269,30 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 t.TripId,
                 t.Sequence
             }).IsUnique();
+        });
+
+        modelBuilder.Entity<TripActualStopTime>(entity =>
+        {
+            entity.HasKey(t => t.TripPlannedStopTimeId);
+
+            entity.HasOne(t => t.PlannedStopTime)
+                .WithOne(t => t.ActualStopTime)
+                .HasForeignKey<TripActualStopTime>(
+                    t => t.TripPlannedStopTimeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_TripActualStopTime_Chronology",
+                "\"ActualArrivalAt\" IS NULL OR " +
+                "\"ActualDepartureAt\" IS NULL OR " +
+                "\"ActualArrivalAt\" <= \"ActualDepartureAt\""
+            ));
+
+            entity.ToTable(t => t.HasCheckConstraint(
+                "CK_TripActualStopTime_HasEvent",
+                "\"ActualArrivalAt\" IS NOT NULL OR " +
+                "\"ActualDepartureAt\" IS NOT NULL"
+            ));
         });
 
         modelBuilder.Entity<TicketValidityAdjustment>(entity =>

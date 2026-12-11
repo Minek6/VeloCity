@@ -401,6 +401,25 @@ async verifyTicketQr(token: string): Promise<VerifyQrResponse> {
     );
   }
 
+  async recordTripArrival(
+  tripId: number,
+  routeStopId: number,
+): Promise<void> {
+  await this.request<void>(
+    `/trips/my/${tripId}/stops/${routeStopId}/arrival`,
+    {method: 'POST'},
+  );
+}
+
+async recordTripDeparture(
+  tripId: number,
+  routeStopId: number,
+): Promise<void> {
+  await this.request<void>(
+    `/trips/my/${tripId}/stops/${routeStopId}/departure`,
+    {method: 'POST'},
+  );
+}
 }
 
 export default new ApiService();

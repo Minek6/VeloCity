@@ -846,6 +846,27 @@ namespace VeloCity.Api.Migrations
                     b.ToTable("Trips");
                 });
 
+            modelBuilder.Entity("VeloCity.Api.Models.TripActualStopTime", b =>
+                {
+                    b.Property<int>("TripPlannedStopTimeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ActualArrivalAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ActualDepartureAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TripPlannedStopTimeId");
+
+                    b.ToTable("TripActualStopTimes", t =>
+                        {
+                            t.HasCheckConstraint("CK_TripActualStopTime_Chronology", "\"ActualArrivalAt\" IS NULL OR \"ActualDepartureAt\" IS NULL OR \"ActualArrivalAt\" <= \"ActualDepartureAt\"");
+
+                            t.HasCheckConstraint("CK_TripActualStopTime_HasEvent", "\"ActualArrivalAt\" IS NOT NULL OR \"ActualDepartureAt\" IS NOT NULL");
+                        });
+                });
+
             modelBuilder.Entity("VeloCity.Api.Models.TripPlannedStopTime", b =>
                 {
                     b.Property<int>("Id")
@@ -1354,6 +1375,17 @@ namespace VeloCity.Api.Migrations
                     b.Navigation("Vehicle");
                 });
 
+            modelBuilder.Entity("VeloCity.Api.Models.TripActualStopTime", b =>
+                {
+                    b.HasOne("VeloCity.Api.Models.TripPlannedStopTime", "PlannedStopTime")
+                        .WithOne("ActualStopTime")
+                        .HasForeignKey("VeloCity.Api.Models.TripActualStopTime", "TripPlannedStopTimeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("PlannedStopTime");
+                });
+
             modelBuilder.Entity("VeloCity.Api.Models.TripPlannedStopTime", b =>
                 {
                     b.HasOne("VeloCity.Api.Models.RouteStop", "RouteStop")
@@ -1425,6 +1457,11 @@ namespace VeloCity.Api.Migrations
                     b.Navigation("PlannedStopTimes");
 
                     b.Navigation("StatusHistory");
+                });
+
+            modelBuilder.Entity("VeloCity.Api.Models.TripPlannedStopTime", b =>
+                {
+                    b.Navigation("ActualStopTime");
                 });
 
             modelBuilder.Entity("VeloCity.Api.Models.User", b =>

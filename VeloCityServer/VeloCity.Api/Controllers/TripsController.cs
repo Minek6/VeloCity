@@ -5,9 +5,10 @@ using System.Security.Claims;
 using VeloCity.Api.Features.Trips.Commands.CreateTrip;
 using VeloCity.Api.Features.Trips.Commands.UpdateTrip;
 using VeloCity.Api.Features.Trips.Commands.ChangeTripStatus;
-
+using VeloCity.Api.Features.Trips.Commands.RecordTripStopEvent;
 using VeloCity.Api.Features.Trips.DTOs;
 using VeloCity.Api.Features.Trips.Queries.GetTrips;
+using VeloCity.Api.Features.Trips.Queries.GetMyTrips;
 using VeloCity.Api.Features.Trips.Queries.GetTrip;
 using VeloCity.Api.Features.Trips.Queries.GetTripStatusHistory;
 using VeloCity.Api.Features.Trips.Queries.GetTripPlannedStopTimes;
@@ -149,6 +150,22 @@ public class TripsController(IMediator mediator) : ControllerBase
         return NoContent();
     }
 
+    // DRIVER ONLY: get assigned trips
+    [Authorize(Roles = nameof(UserRole.Driver))]
+    [HttpGet("my")]
+    [ProducesResponseType(
+        typeof(List<TripDto>),
+        StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMyTrips(
+        CancellationToken ct)
+    {
+        var result = await mediator.Send(
+            new GetMyTripsQuery(),
+            ct);
+
+        return Ok(result);
+    }
+
     // DRIVER ONLY: get assigned trip details
     [Authorize(Roles = nameof(UserRole.Driver))]
     [HttpGet("my/{id:int}")]
@@ -212,6 +229,42 @@ public class TripsController(IMediator mediator) : ControllerBase
                 TripStatus.Cancelled,
                 userId,
                 body.Reason),
+            ct);
+
+        return NoContent();
+    }
+
+    // DRIVER ONLY: record arrival at stop
+    [Authorize(Roles = nameof(UserRole.Driver))]
+    [HttpPost("my/{id:int}/stops/{routeStopId:int}/arrival")]
+    public async Task<IActionResult> RecordArrival(
+        int id,
+        int routeStopId,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new RecordTripStopEventCommand(
+                id,
+                routeStopId,
+                TripStopEvent.Arrival),
+            ct);
+
+        return NoContent();
+    }
+
+    // DRIVER ONLY: record departure from stop
+    [Authorize(Roles = nameof(UserRole.Driver))]
+    [HttpPost("my/{id:int}/stops/{routeStopId:int}/departure")]
+    public async Task<IActionResult> RecordDeparture(
+        int id,
+        int routeStopId,
+        CancellationToken ct)
+    {
+        await mediator.Send(
+            new RecordTripStopEventCommand(
+                id,
+                routeStopId,
+                TripStopEvent.Departure),
             ct);
 
         return NoContent();

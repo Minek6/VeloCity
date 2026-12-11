@@ -4,6 +4,7 @@ using VeloCity.Api.Common.Exceptions;
 using VeloCity.Api.Common.Interfaces;
 using VeloCity.Api.Features.Routes.Services;
 using VeloCity.Api.Features.Tickets.Services;
+using VeloCity.Api.Features.Trips.Services;
 using VeloCity.Api.Features.Trips.DTOs;
 using VeloCity.Api.Models.Data;
 using VeloCity.Api.Models.Enums;
@@ -57,6 +58,9 @@ public class GetMyTripDetailsHandler(
             .Include(t => t.PlannedStopTimes)
                 .ThenInclude(st => st.RouteStop)
                     .ThenInclude(rs => rs.Stop)
+
+            .Include(t => t.PlannedStopTimes)
+                .ThenInclude(st => st.ActualStopTime)
 
             .AsSingleQuery()
 
@@ -131,7 +135,21 @@ public class GetMyTripDetailsHandler(
 
                 TicketJourneyTime.GetJourneyTime(
                     trip.Date,
-                    st.PlannedDepartureTime)
+                    st.PlannedDepartureTime),
+
+                st.ActualStopTime?.ActualArrivalAt,
+
+                st.ActualStopTime?.ActualDepartureAt,
+
+                TripDelayCalculator.CalculateMinutes(
+                    trip.Date,
+                    st.PlannedArrivalTime,
+                    st.ActualStopTime?.ActualArrivalAt),
+
+                TripDelayCalculator.CalculateMinutes(
+                    trip.Date,
+                    st.PlannedDepartureTime,
+                    st.ActualStopTime?.ActualDepartureAt)
             ))
             .ToList();
 
@@ -150,10 +168,36 @@ public class GetMyTripDetailsHandler(
             geometry = null;
         }
 
+        var nextAction = TripStopProgress
+            .GetNextAction(plannedStops);
+
+        var isInProgress =
+            trip.Status == TripStatus.InProgress &&
+            trip.ActualStartAt.HasValue;
+
+        DriverTripNextActionDto? nextActionDto = null;
+
+        if (isInProgress &&
+            plannedStops.Count >= 2 &&
+            nextAction.HasValue)
+        {
+            nextActionDto = new DriverTripNextActionDto(
+                nextAction.Value.RouteStopId,
+                nextAction.Value.Event.ToString()
+            );
+        }
+
+        var canComplete =
+            isInProgress &&
+            plannedStops.Count >= 2 &&
+            nextAction is null;
+
         return new DriverTripDetailsDto(
             tripDto,
             stops,
-            geometry
+            geometry,
+            nextActionDto,
+            canComplete
         );
     }
 }

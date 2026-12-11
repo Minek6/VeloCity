@@ -413,30 +413,6 @@ export default function DriverTripsPanel() {
               </TouchableOpacity>
           )}
 
-          {trip.status === 'InProgress' && (
-
-            <TouchableOpacity
-              disabled={actionsDisabled}
-              style={[
-                styles.actionButton,
-                styles.completeButton,
-                actionsDisabled &&
-                  styles.disabledButton,
-              ]}
-              onPress={() =>
-                confirmAction(trip, 'complete')
-              }>
-
-              <Text style={styles.buttonText}>
-                {busyId === trip.id
-                  ? 'Zapisywanie...'
-                  : 'Zakończ kurs'}
-              </Text>
-
-            </TouchableOpacity>
-
-          )}
-
         </View>
 
       ))}
