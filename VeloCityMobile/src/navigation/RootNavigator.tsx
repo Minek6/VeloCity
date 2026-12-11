@@ -17,11 +17,17 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 function RootNavigator(): React.JSX.Element {
   const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
   const role = useAuthStore(state => state.user?.role,);
+  const canAccessMobile =
+    isLoggedIn &&
+    (
+      role === 'Passenger' ||
+      role === 'Driver'
+    );
   return (
     
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {isLoggedIn ? (
+        {canAccessMobile ? (
           <>
             <Stack.Screen name="Main" component={MainTabNavigator} />
             {role === 'Passenger' && (

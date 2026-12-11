@@ -3,10 +3,7 @@ import React from 'react';
 import {useAuthStore} from '../store/useAuthStore';
 
 import PassengerDashboard from './PassengerDashboard';
-
 import DriverDashboard from './DriverDashboard';
-
-import AdminDashboard from './AdminDashboard';
 
 export default function DashboardScreen({
   navigation,
@@ -19,12 +16,6 @@ export default function DashboardScreen({
   }
 
   switch (user.role) {
-
-    case 'Admin':
-      return (
-        <AdminDashboard navigation={navigation} />
-      );
-
     case 'Driver':
       return (
         <DriverDashboard navigation={navigation} />

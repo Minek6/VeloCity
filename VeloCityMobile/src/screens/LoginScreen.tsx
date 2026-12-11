@@ -44,7 +44,35 @@ const LoginScreen = ({ navigation }: Props) => {
           password: result.data.password,
         });
 
-        signIn(response.name ?? 'User', response.role ?? '');
+        if (response.role === 'Admin') {
+          apiService.setToken(null);
+
+          setErrors({
+            global: [
+              'Konto administratora jest obsługiwane wyłącznie przez panel VeloCity.Admin.',
+            ],
+          });
+
+          return;
+        }
+
+        if (
+          response.role !== 'Passenger' &&
+          response.role !== 'Driver'
+        ) {
+          apiService.setToken(null);
+
+          setErrors({
+            global: ['Nieobsługiwana rola użytkownika.'],
+          });
+
+          return;
+        }
+
+        signIn(
+          response.name ?? 'User',
+          response.role,
+        );
       } catch (error: any) {
         const polishMessage = translateApiError(error.message);
         setErrors({ global: [polishMessage] });

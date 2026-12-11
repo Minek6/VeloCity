@@ -82,9 +82,7 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
               ? 'Pasażer'
               : user.role === 'Driver'
                 ? 'Kierowca'
-                : user.role === 'Admin'
-                  ? 'Administrator'
-                  : 'Nieznana'
+                : 'Nieznana'
           }
         </Text>
       </View>

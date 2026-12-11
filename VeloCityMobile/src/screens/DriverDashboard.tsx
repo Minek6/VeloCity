@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, SafeAreaView, ScrollView, TouchableOpacity, Alert, Pressable, Modal, ActivityIndicator, } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Pressable, Modal, ActivityIndicator, } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import { useAuthStore } from '../store/useAuthStore';
 import {styles} from '../styles/screens/DriverDashboard.styles';
 import apiService from '../api/apiService';
@@ -196,7 +197,7 @@ const DriverDashboard = ({ navigation }: any) => {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.padding} showsVerticalScrollIndicator={false}>
         
         

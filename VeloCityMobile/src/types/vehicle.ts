@@ -4,9 +4,3 @@ export interface Vehicle {
   model: string;
   isActive: boolean;
 }
-
-export interface VehicleCommand {
-  name: string;
-  registrationNumber: string;
-  capacity: number;
-}

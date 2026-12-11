@@ -4,12 +4,6 @@ export interface Line {
   isActive: boolean;
 }
 
-export interface LineCommand {
-  name: string;
-  number: string;
-  description?: string;
-}
-
 export interface RouteStop {
   stopId: number;
   stopName: string;
