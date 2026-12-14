@@ -8,5 +8,9 @@ public record TripPlannedStopTimeDto(
     string StopName,
     int Sequence,
     TimeSpan PlannedArrivalTime,
-    TimeSpan PlannedDepartureTime
+    TimeSpan PlannedDepartureTime,
+    DateTime? ActualArrivalAt,
+    DateTime? ActualDepartureAt,
+    int? ArrivalDelayMinutes,
+    int? DepartureDelayMinutes
 );

@@ -4,6 +4,7 @@
 @using VeloCity.Admin.ViewModels
 @using VeloCity.Admin.Models.Enums
 @using VeloCity.Admin.Components.Shared
+@implements IDisposable
 
 @attribute [Authorize(Policy = "AdminOnly")]
 
@@ -418,14 +419,157 @@ else if (ViewModel.Trip is { } trip)
     </div>
 
     <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-body p-4">
+
+            <div class="d-flex justify-content-between
+                        align-items-center flex-wrap gap-2 mb-4">
+
+                <h5 class="mb-0">
+                    Monitorowanie realizacji
+                </h5>
+
+                <button type="button"
+                        class="btn btn-outline-primary btn-sm"
+                        disabled="@(ViewModel.IsBusy ||
+                                    ViewModel.HasOpenForm)"
+                        @onclick="ViewModel.RefreshAsync">
+
+                    @(ViewModel.IsRefreshing
+                        ? "Odświeżanie..."
+                        : "Odśwież dane")
+
+                </button>
+
+            </div>
+
+            @if (ViewModel.RefreshErrorMessage is not null)
+            {
+                <div class="alert alert-warning">
+                    @ViewModel.RefreshErrorMessage
+                </div>
+            }
+
+            <div class="row g-3 mb-4">
+
+                <div class="col-md-4">
+
+                    <div class="text-muted">
+                        Obsłużone przystanki
+                    </div>
+
+                    <h3 class="mt-2">
+                        @ViewModel.ServedStopsCount /
+                        @ViewModel.TotalStops
+                    </h3>
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <div class="text-muted">
+                        Ostatnie odnotowane opóźnienie
+                    </div>
+
+                    <h3 class="@GetDelayClass(
+                        ViewModel.LastRecordedEvent?.DelayMinutes)">
+
+                        @FormatDelay(
+                            ViewModel.LastRecordedEvent?.DelayMinutes)
+
+                    </h3>
+
+                    @if (ViewModel.LastRecordedEvent is { } last)
+                    {
+                        <small class="text-muted">
+                            @last.StopName –
+                            @(last.Action == "Arrival"
+                                ? "przyjazd"
+                                : "odjazd")
+                        </small>
+                    }
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <div class="text-muted">
+                        Następny przystanek
+                    </div>
+
+                    @if (ViewModel.NextStop is { } nextStop)
+                    {
+                        <h5 class="mt-2">
+                            @nextStop.StopName
+                        </h5>
+
+                        <small class="text-muted">
+                            @(ViewModel.NextAction == "Arrival"
+                                ? "Oczekiwanie na przyjazd"
+                                : "Oczekiwanie na odjazd")
+                        </small>
+                    }
+                    else
+                    {
+                        <h5 class="mt-2">–</h5>
+                    }
+
+                </div>
+
+            </div>
+
+            <div class="d-flex justify-content-between mb-2">
+
+                <strong>Postęp realizacji</strong>
+
+                <strong>
+                    @ViewModel.ProgressPercentage%
+                </strong>
+
+            </div>
+
+            <div class="progress trip-progress">
+
+                <div class="progress-bar"
+                    role="progressbar"
+                    aria-valuenow="@ViewModel.ProgressPercentage"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    style="@($"width: {ViewModel.ProgressPercentage}%")">
+                </div>
+
+            </div>
+
+            @if (trip.Status == "Completed" &&
+                ViewModel.ServedStopsCount < ViewModel.TotalStops)
+            {
+                <div class="alert alert-warning mt-3 mb-0">
+                    Kurs zakończono bez zarejestrowania
+                    wszystkich wymaganych zdarzeń.
+                </div>
+            }
+
+            <div class="text-muted small mt-3">
+
+                Ostatnie odświeżenie:
+                @FormatDateTime(ViewModel.LastRefreshedAt)
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+
         <div class="card-body p-4">
 
             <h5 class="mb-3">
-                Plan przejazdu
-                (@ViewModel.PlannedStopTimes.Count)
+                Przebieg realizacji
+                (@ViewModel.TotalStops)
             </h5>
 
-            @if (ViewModel.PlannedStopTimes.Count == 0)
+            @if (ViewModel.TotalStops == 0)
             {
                 <p class="text-muted">
                     Brak zapisanych godzin przystanków.
@@ -435,35 +579,126 @@ else if (ViewModel.Trip is { } trip)
             {
                 <div class="table-responsive">
 
-                    <table class="table table-hover align-middle">
+                    <table class="table table-hover align-middle trip-progress-table">
 
                         <thead>
                             <tr>
-                                <th>Lp.</th>
-                                <th>Przystanek</th>
-                                <th>Planowany przyjazd</th>
-                                <th>Planowany odjazd</th>
+                                <th rowspan="2">Lp.</th>
+                                <th rowspan="2">Przystanek</th>
+                                <th colspan="3" class="text-center">
+                                    Przyjazd
+                                </th>
+                                <th colspan="3" class="text-center">
+                                    Odjazd
+                                </th>
+                                <th rowspan="2">Status</th>
+                            </tr>
+
+                            <tr>
+                                <th>Plan</th>
+                                <th>Rzeczywisty</th>
+                                <th>Różnica</th>
+
+                                <th>Plan</th>
+                                <th>Rzeczywisty</th>
+                                <th>Różnica</th>
                             </tr>
                         </thead>
 
                         <tbody>
-                            @foreach (var stop in
-                                ViewModel.PlannedStopTimes)
+
+                            @for (var i = 0; i < ViewModel.TotalStops; i++)
                             {
-                                <tr>
-                                    <td>@(stop.Sequence + 1)</td>
+                                var stop = ViewModel.PlannedStopTimes[i];
 
-                                    <td>@stop.StopName</td>
+                                var isFirst = i == 0;
+
+                                var isLast =
+                                    i == ViewModel.TotalStops - 1;
+
+                                var isServed =
+                                    ViewModel.IsStopServed(i);
+
+                                var isNext =
+                                    ViewModel.NextStopIndex == i;
+
+                                <tr @key="stop.Id"
+                                    class="@(isNext ? "table-primary" : "")">
+
+                                    <td>@(i + 1)</td>
 
                                     <td>
-                                        @FormatTime(stop.PlannedArrivalTime)
+                                        <strong>@stop.StopName</strong>
                                     </td>
 
                                     <td>
-                                        @FormatTime(stop.PlannedDepartureTime)
+                                        @(isFirst
+                                            ? "-"
+                                            : FormatTime(stop.PlannedArrivalTime))
                                     </td>
+
+                                    <td>
+                                        @FormatDateTime(stop.ActualArrivalAt)
+                                    </td>
+
+                                    <td class="@GetDelayClass(
+                                        stop.ArrivalDelayMinutes)">
+
+                                        @FormatDelay(stop.ArrivalDelayMinutes)
+
+                                    </td>
+
+                                    <td>
+                                        @(isLast
+                                            ? "-"
+                                            : FormatTime(stop.PlannedDepartureTime))
+                                    </td>
+
+                                    <td>
+                                        @FormatDateTime(stop.ActualDepartureAt)
+                                    </td>
+
+                                    <td class="@GetDelayClass(
+                                        stop.DepartureDelayMinutes)">
+
+                                        @FormatDelay(stop.DepartureDelayMinutes)
+
+                                    </td>
+
+                                    <td>
+
+                                        @if (isServed)
+                                        {
+                                            <span class="badge bg-success">
+                                                Obsłużony
+                                            </span>
+                                        }
+                                        else if (isNext)
+                                        {
+                                            <span class="badge bg-primary">
+                                                @(ViewModel.NextAction == "Arrival"
+                                                    ? "Oczekuje na przyjazd"
+                                                    : "Oczekuje na odjazd")
+                                            </span>
+                                        }
+                                        else if (trip.Status is "Completed" or "Cancelled")
+                                        {
+                                            <span class="badge bg-secondary">
+                                                Niepełna rejestracja
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">
+                                                Oczekuje
+                                            </span>
+                                        }
+
+                                    </td>
+
                                 </tr>
                             }
+
                         </tbody>
 
                     </table>
@@ -472,6 +707,7 @@ else if (ViewModel.Trip is { } trip)
             }
 
         </div>
+
     </div>
 
     @if (trip.RouteId is int routeId)
@@ -609,5 +845,84 @@ else if (ViewModel.Trip is { } trip)
             "Cancelled" => "badge bg-danger",
             _ => "badge bg-secondary"
         };
+    }
+
+    private static string FormatDelay(int? delay)
+    {
+        return delay switch
+        {
+            null => "-",
+            0 => "0 min",
+            > 0 => $"+{delay} min",
+            _ => $"{delay} min"
+        };
+    }
+
+    private static string GetDelayClass(int? delay)
+    {
+        return delay switch
+        {
+            null => "text-muted",
+            0 => "text-success fw-bold",
+            > 0 => "text-warning fw-bold",
+            _ => "text-danger fw-bold"
+        };
+    }
+
+    private readonly CancellationTokenSource
+        _refreshLifetime = new();
+
+    protected override void OnInitialized()
+    {
+        _ = RefreshLoopAsync(_refreshLifetime.Token);
+    }
+
+    private async Task RefreshLoopAsync(
+        CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(
+            TimeSpan.FromSeconds(15));
+
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (ct.IsCancellationRequested ||
+                        ViewModel.IsBusy ||
+                        ViewModel.HasOpenForm)
+                    {
+                        return;
+                    }
+
+                    if (ViewModel.Trip is not
+                        {
+                            IsActive: true,
+                            Status: "Scheduled" or "InProgress"
+                        })
+                    {
+                        return;
+                    }
+
+                    await ViewModel.RefreshAsync();
+
+                    if (!ct.IsCancellationRequested)
+                    {
+                        StateHasChanged();
+                    }
+                });
+            }
+        }
+        catch (OperationCanceledException)
+            when (ct.IsCancellationRequested)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        _refreshLifetime.Cancel();
+        _refreshLifetime.Dispose();
     }
 }

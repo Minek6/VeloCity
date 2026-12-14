@@ -14,6 +14,18 @@ public sealed class TripDetailsViewModel(
     public List<TripPlannedStopTimeDto> PlannedStopTimes
         { get; private set; } = new();
 
+    public int TotalStops => PlannedStopTimes.Count;
+
+    public int ServedStopsCount => PlannedStopTimes
+            .Where((stop, index) => IsStopServed(index))
+            .Count();
+
+    public int ProgressPercentage =>
+        TotalStops == 0
+            ? 0
+            : (int)Math.Round(
+                ServedStopsCount * 100.0 / TotalStops);
+
     public List<TripStatusHistoryDto> StatusHistory
         { get; private set; } = new();
 
@@ -36,6 +48,14 @@ public sealed class TripDetailsViewModel(
     public bool IsEditingAssignment
         { get; private set; }
 
+    public bool IsRefreshing { get; private set; }
+
+    public string? RefreshErrorMessage
+        { get; private set; }
+
+    public DateTime? LastRefreshedAt
+        { get; private set; }
+
     public TripStatus? PendingStatus
         { get; private set; }
 
@@ -51,7 +71,7 @@ public sealed class TripDetailsViewModel(
         { get; private set; }
 
     public bool IsBusy =>
-        IsLoading || IsLoadingAssignments || IsSaving;
+        IsLoading || IsLoadingAssignments || IsSaving || IsRefreshing;
 
     public bool HasOpenForm =>
         IsEditingAssignment || PendingStatus.HasValue;
@@ -131,6 +151,9 @@ public sealed class TripDetailsViewModel(
         var version = ++loadVersion;
 
         IsLoading = true;
+        IsRefreshing = false;
+        RefreshErrorMessage = null;
+        LastRefreshedAt = null;
         IsSaving = false;
         IsLoadingAssignments = false;
 
@@ -168,6 +191,8 @@ public sealed class TripDetailsViewModel(
                 .OrderBy(h => h.ChangedAt)
                 .ThenBy(h => h.Id)
                 .ToList();
+
+            LastRefreshedAt = DateTime.UtcNow;
         }
         catch (Exception ex)
         {
@@ -178,6 +203,66 @@ public sealed class TripDetailsViewModel(
         {
             if (version == loadVersion)
                 IsLoading = false;
+        }
+    }
+
+    public async Task RefreshAsync()
+    {
+        if (IsBusy ||
+            HasOpenForm ||
+            Trip is not { } currentTrip)
+        {
+            return;
+        }
+
+        var version = loadVersion;
+        var tripId = currentTrip.Id;
+
+        IsRefreshing = true;
+        RefreshErrorMessage = null;
+
+        try
+        {
+            var trip = await tripsApiService
+                .GetByIdAsync(tripId);
+
+            var stopTimes = await tripsApiService
+                .GetPlannedStopTimesAsync(tripId);
+
+            var history = await tripsApiService
+                .GetStatusHistoryAsync(tripId);
+
+            if (version != loadVersion)
+                return;
+
+            Trip = trip;
+
+            PlannedStopTimes = stopTimes
+                .OrderBy(t => t.Sequence)
+                .ToList();
+
+            StatusHistory = history
+                .OrderBy(h => h.ChangedAt)
+                .ThenBy(h => h.Id)
+                .ToList();
+
+            LastRefreshedAt = DateTime.UtcNow;
+        }
+        catch (Exception ex)
+        {
+            if (version == loadVersion)
+            {
+                RefreshErrorMessage =
+                    "Nie udało się odświeżyć danych: " +
+                    ex.Message;
+            }
+        }
+        finally
+        {
+            if (version == loadVersion)
+            {
+                IsRefreshing = false;
+            }
         }
     }
 
@@ -372,4 +457,106 @@ public sealed class TripDetailsViewModel(
         Vehicles = new();
         Drivers = new();
     }
+
+    public bool IsStopServed(int index)
+    {
+        if (TotalStops < 2 ||
+            index < 0 ||
+            index >= TotalStops)
+        {
+            return false;
+        }
+
+        var stop = PlannedStopTimes[index];
+
+        if (index == 0)
+        {
+            return stop.ActualDepartureAt.HasValue;
+        }
+
+        if (index == TotalStops - 1)
+        {
+            return stop.ActualArrivalAt.HasValue;
+        }
+
+        return stop.ActualArrivalAt.HasValue &&
+            stop.ActualDepartureAt.HasValue;
+    }
+
+    public int NextStopIndex
+    {
+        get
+        {
+            if (Trip is not
+                {
+                    IsActive: true,
+                    Status: "InProgress",
+                    ActualStartAt: not null
+                } ||
+                TotalStops < 2)
+            {
+                return -1;
+            }
+
+            for (var i = 0; i < TotalStops; i++)
+            {
+                if (!IsStopServed(i))
+                    return i;
+            }
+
+            return -1;
+        }
+    }
+
+    public TripPlannedStopTimeDto? NextStop =>
+        NextStopIndex >= 0
+            ? PlannedStopTimes[NextStopIndex]
+            : null;
+
+    public string? NextAction
+    {
+        get
+        {
+            if (NextStop is not { } stop)
+                return null;
+
+            if (NextStopIndex == 0 ||
+                stop.ActualArrivalAt.HasValue)
+            {
+                return "Departure";
+            }
+
+            return "Arrival";
+        }
+    }
+
+    public sealed record RecordedStopEvent(
+        string StopName,
+        string Action,
+        DateTime At,
+        int? DelayMinutes
+    );
+
+    public RecordedStopEvent? LastRecordedEvent => PlannedStopTimes
+        .SelectMany(stop => new RecordedStopEvent?[]
+        {
+            stop.ActualArrivalAt is DateTime arrival
+                ? new RecordedStopEvent(
+                    stop.StopName,
+                    "Arrival",
+                    arrival,
+                    stop.ArrivalDelayMinutes)
+                : null,
+
+            stop.ActualDepartureAt is DateTime departure
+                ? new RecordedStopEvent(
+                    stop.StopName,
+                    "Departure",
+                    departure,
+                    stop.DepartureDelayMinutes)
+                : null
+        })
+        .OfType<RecordedStopEvent>()
+        .OrderByDescending(e => e.At)
+        .FirstOrDefault();
 }

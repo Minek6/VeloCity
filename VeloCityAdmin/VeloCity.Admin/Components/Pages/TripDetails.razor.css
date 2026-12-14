@@ -1,0 +1,15 @@
+.trip-progress {
+    height: 12px;
+}
+
+.trip-progress-table th {
+    white-space: nowrap;
+}
+
+.trip-progress-table td {
+    vertical-align: middle;
+}
+
+.trip-progress-table td:not(:nth-child(2)) {
+    white-space: nowrap;
+}

@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using VeloCity.Api.Common.Exceptions;
 using VeloCity.Api.Features.Trips.DTOs;
+using VeloCity.Api.Features.Trips.Services;
 using VeloCity.Api.Models.Data;
 
 namespace VeloCity.Api.Features.Trips.Queries
@@ -17,29 +18,69 @@ public class GetTripPlannedStopTimesHandler(
         GetTripPlannedStopTimesQuery request,
         CancellationToken ct)
     {
-        var exists = await context.Trips
-            .AnyAsync(t => t.Id == request.TripId, ct);
+        var serviceDate = await context.Trips
+            .AsNoTracking()
+            .Where(t => t.Id == request.TripId)
+            .Select(t => (DateOnly?)t.Date)
+            .FirstOrDefaultAsync(ct);
 
-        if (!exists)
+        if (!serviceDate.HasValue)
         {
             throw new NotFoundException(
                 "Trip", request.TripId);
         }
 
-        return await context.TripPlannedStopTimes
+        var stops = await context.TripPlannedStopTimes
             .AsNoTracking()
             .Where(t => t.TripId == request.TripId)
             .OrderBy(t => t.Sequence)
-            .Select(t => new TripPlannedStopTimeDto(
+            .Select(t => new
+            {
                 t.Id,
                 t.TripId,
                 t.RouteStopId,
                 t.RouteStop.StopId,
-                t.RouteStop.Stop.Name,
+                StopName = t.RouteStop.Stop.Name,
                 t.Sequence,
                 t.PlannedArrivalTime,
-                t.PlannedDepartureTime
-            ))
+                t.PlannedDepartureTime,
+
+                ActualArrivalAt =
+                    t.ActualStopTime == null
+                        ? null
+                        : t.ActualStopTime.ActualArrivalAt,
+
+                ActualDepartureAt =
+                    t.ActualStopTime == null
+                        ? null
+                        : t.ActualStopTime.ActualDepartureAt
+            })
             .ToListAsync(ct);
+
+        return stops.Select(t =>
+            new TripPlannedStopTimeDto(
+                t.Id,
+                t.TripId,
+                t.RouteStopId,
+                t.StopId,
+                t.StopName,
+                t.Sequence,
+                t.PlannedArrivalTime,
+                t.PlannedDepartureTime,
+
+                t.ActualArrivalAt,
+                t.ActualDepartureAt,
+
+                TripDelayCalculator.CalculateMinutes(
+                    serviceDate.Value,
+                    t.PlannedArrivalTime,
+                    t.ActualArrivalAt),
+
+                TripDelayCalculator.CalculateMinutes(
+                    serviceDate.Value,
+                    t.PlannedDepartureTime,
+                    t.ActualDepartureAt)
+            ))
+            .ToList();
     }
 }
