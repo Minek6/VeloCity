@@ -84,6 +84,17 @@ export function render(element, geometry, waypoints, stopDetails = []) {
 
             const marker = document.createElement("div");
 
+            marker.classList.add("velocity-route-marker");
+
+            if (isStart) {
+                marker.classList.add("velocity-route-marker--start");
+            } else if (isEnd) {
+                marker.classList.add("velocity-route-marker--end");
+            }
+
+            marker.textContent =
+                isStart ? "A" : isEnd ? "B" : "";
+
             const mapMarker = new maplibregl.Marker({
                 element: marker
             })
