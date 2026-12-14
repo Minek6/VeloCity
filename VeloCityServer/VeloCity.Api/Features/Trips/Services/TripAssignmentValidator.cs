@@ -127,11 +127,12 @@ public static class TripAssignmentValidator
             .AsNoTracking()
             .Where(t =>
                 t.IsActive &&
-                t.Status != TripStatus.Cancelled &&
+                (t.Status == TripStatus.Scheduled ||
+                t.Status == TripStatus.InProgress) &&
                 t.Date >= fromDate &&
                 t.Date <= toDate &&
                 (t.VehicleId == vehicleId ||
-                 t.DriverId == driverId));
+                t.DriverId == driverId));
 
         if (excludedTripId.HasValue)
         {

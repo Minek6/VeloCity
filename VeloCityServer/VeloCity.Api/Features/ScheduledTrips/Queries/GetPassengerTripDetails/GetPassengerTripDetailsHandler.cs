@@ -38,6 +38,9 @@ public class GetPassengerTripDetailsHandler(
                 .ThenInclude(st => st.RouteStop)
                     .ThenInclude(rs => rs.Stop)
 
+            .Include(t => t.PlannedStopTimes)
+                .ThenInclude(st => st.ActualStopTime)
+
             .AsSplitQuery()
 
             .FirstOrDefaultAsync(t =>
@@ -55,6 +58,17 @@ public class GetPassengerTripDetailsHandler(
         var route = trip.ScheduledTrip.Route;
 
         var now = TicketJourneyTime.GetWarsawNow();
+
+        var boardableStopIds = await context.TripPlannedStopTimes
+            .AsNoTracking()
+            .Where(st => st.TripId == trip.Id)
+            .Where(PassengerBoarding.CanBoardOn(
+                trip.Date,
+                now))
+            .Select(st => st.Id)
+            .ToListAsync(ct);
+
+        var boardableStops = boardableStopIds.ToHashSet();
 
         var stopTimes = trip.PlannedStopTimes
             .OrderBy(st => st.Sequence)
@@ -83,9 +97,21 @@ public class GetPassengerTripDetailsHandler(
                 arrivalAt,
                 departureAt,
 
-                st.RouteStop.Stop.IsActive &&
-                departureAt > now &&
-                index < stopTimes.Count - 1
+                boardableStops.Contains(st.Id),
+
+                st.ActualStopTime?.ActualArrivalAt,
+
+                st.ActualStopTime?.ActualDepartureAt,
+
+                TripDelayCalculator.CalculateMinutes(
+                    trip.Date,
+                    st.PlannedArrivalTime,
+                    st.ActualStopTime?.ActualArrivalAt),
+
+                TripDelayCalculator.CalculateMinutes(
+                    trip.Date,
+                    st.PlannedDepartureTime,
+                    st.ActualStopTime?.ActualDepartureAt)
             );
 
         }).ToList();
@@ -117,7 +143,8 @@ public class GetPassengerTripDetailsHandler(
             trip.Date,
             true,
             stops,
-            geometry
+            geometry,
+            trip.Status.ToString()
         );
     }
 }

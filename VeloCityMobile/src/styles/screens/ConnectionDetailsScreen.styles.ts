@@ -160,4 +160,31 @@ export const styles = StyleSheet.create({
   error: {
     color: '#DC2626',
   },
+  plannedTime: {
+    fontSize: 12,
+    color: '#64748B',
+    textDecorationLine: 'line-through',
+  },
+
+  delayText: {
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+
+  delayOnTime: {
+    color: '#15803D',
+  },
+
+  delayLate: {
+    color: '#B45309',
+  },
+
+  delayEarly: {
+    color: '#DC2626',
+  },
+
+  delayUnknown: {
+    color: '#64748B',
+  },
 });

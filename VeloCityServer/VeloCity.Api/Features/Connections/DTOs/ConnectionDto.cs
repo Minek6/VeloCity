@@ -17,5 +17,6 @@ public record ConnectionDto(
     DateTime DepartureAt,
     DateTime ArrivalAt,
     double DurationMinutes,
-    DateOnly ServiceDate
+    DateOnly ServiceDate,
+    bool DeparturePendingAfterPlan
 );

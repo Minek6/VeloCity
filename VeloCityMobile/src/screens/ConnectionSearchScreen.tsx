@@ -444,6 +444,13 @@ export default function ConnectionSearchScreen({
               {item.arrivalTime}
             </Text>
 
+            {item.departurePendingAfterPlan && (
+              <Text style={styles.departurePending}>
+                Planowana godzina minęła.
+                Nie odnotowano jeszcze odjazdu.
+              </Text>
+            )}
+
             <Text style={styles.route}>
               {item.fromStopName}
               {' → '}

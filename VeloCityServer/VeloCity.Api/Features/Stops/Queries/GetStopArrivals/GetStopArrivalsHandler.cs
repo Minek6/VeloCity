@@ -54,7 +54,9 @@ public class GetStopArrivalsHandler(
         }
 
         return arrivals
-            .OrderBy(a => a.ArrivalAt)
+            .OrderBy(a => a.ArrivalAt < now
+                ? now
+                : a.ArrivalAt)
             .ThenBy(a => a.ScheduledTripId)
             .Take(20)
             .ToList();
@@ -77,19 +79,56 @@ public class GetStopArrivalsHandler(
             .AsNoTracking()
             .AvailableOn(serviceDate);
 
+        var boardableStopIds = context.TripPlannedStopTimes
+            .AsNoTracking()
+            .Where(PassengerBoarding.CanBoardOn(
+                serviceDate,
+                now))
+            .Select(st => st.Id);
+
         var query =
             from trip in trips
             from stopTime in trip.PlannedStopTimes
 
+            let isTerminal = !trip.PlannedStopTimes.Any(st =>
+                st.Sequence > stopTime.Sequence)
+
             where
                 stopTime.RouteStop.StopId == stopId &&
+
                 stopTime.RouteStop.Stop.IsActive &&
 
-                stopTime.PlannedArrivalTime >= minArrival &&
-                stopTime.PlannedArrivalTime < maxArrival
+                stopTime.PlannedArrivalTime < maxArrival &&
+
+                (
+                    boardableStopIds.Contains(stopTime.Id)
+
+                    ||
+
+                    (
+                        isTerminal &&
+
+                        (
+                            stopTime.ActualStopTime == null ||
+                            stopTime.ActualStopTime.ActualArrivalAt == null
+                        ) &&
+
+                        (
+                            stopTime.PlannedArrivalTime >= minArrival ||
+
+                            (
+                                trip.Status == TripStatus.InProgress &&
+                                trip.ActualStartAt.HasValue
+                            )
+                        )
+                    )
+                )
 
             orderby
-                stopTime.PlannedArrivalTime,
+                stopTime.PlannedArrivalTime < minArrival
+                    ? minArrival
+                    : stopTime.PlannedArrivalTime,
+
                 trip.ScheduledTripId,
                 stopTime.RouteStopId
 
@@ -107,10 +146,15 @@ public class GetStopArrivalsHandler(
                     .Select(st => st.RouteStop.Stop.Name)
                     .FirstOrDefault(),
 
-                IsTerminal = !trip.PlannedStopTimes.Any(st =>
-                    st.Sequence > stopTime.Sequence),
+                IsTerminal = isTerminal,
 
-                ArrivalTime = stopTime.PlannedArrivalTime
+                ArrivalTime = stopTime.PlannedArrivalTime,
+
+                IsAtStop =
+                    !isTerminal &&
+                    stopTime.ActualStopTime != null &&
+                    stopTime.ActualStopTime.ActualArrivalAt != null &&
+                    stopTime.ActualStopTime.ActualDepartureAt == null
             };
 
         var results = await query
@@ -121,10 +165,11 @@ public class GetStopArrivalsHandler(
         {
             var arrivalAt = midnight.Add(st.ArrivalTime);
 
-            var minutes = Math.Max(
-                0,
-                (int)Math.Ceiling(
-                    (arrivalAt - now).TotalMinutes));
+            int? minutes =
+                st.IsAtStop || arrivalAt < now
+                    ? null
+                    : (int)Math.Ceiling(
+                        (arrivalAt - now).TotalMinutes);
 
             return new StopArrivalDto(
                 st.ScheduledTripId,
@@ -135,7 +180,8 @@ public class GetStopArrivalsHandler(
                 serviceDate,
                 arrivalAt,
                 arrivalAt.ToString("HH:mm"),
-                minutes
+                minutes,
+                st.IsAtStop
             );
 
         }).ToList();

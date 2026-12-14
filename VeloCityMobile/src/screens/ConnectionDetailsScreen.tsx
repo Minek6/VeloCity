@@ -41,6 +41,27 @@ function formatTime(value: string): string {
   return value.slice(11, 16);
 }
 
+function formatActualTime(value: string): string {
+  return new Date(value).toLocaleTimeString('pl-PL', {
+    timeZone: 'Europe/Warsaw',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function formatDelay(delay: number | null): string {
+  if (delay === null) {
+    return '';
+  }
+
+  if (delay > 0) {
+    return `+${delay} min`;
+  }
+
+  return `${delay} min`;
+}
+
 function formatDate(value: string): string {
   return value
     .slice(0, 10)
@@ -291,6 +312,21 @@ export default function ConnectionDetailsScreen({
                 index >= fromIndex &&
                 index <= toIndex;
 
+              const showDeparture =
+                isStart || index === 0;
+
+              const plannedTime = showDeparture
+                ? item.departureAt
+                : item.arrivalAt;
+
+              const actualTime = showDeparture
+                ? item.actualDepartureAt
+                : item.actualArrivalAt;
+
+              const delay = showDeparture
+                ? item.departureDelayMinutes
+                : item.arrivalDelayMinutes;
+
               return (
 
                 <View style={styles.stopRow}>
@@ -364,23 +400,51 @@ export default function ConnectionDetailsScreen({
 
                   <View style={styles.timeColumn}>
 
-                    <Text style={styles.stopTime}>
-                      {formatTime(
-                        isStart
-                          ? item.departureAt
-                          : item.arrivalAt,
-                      )}
-                    </Text>
+                    {actualTime ? (
+                      <>
+                        {delay !== null && delay !== 0 && (
+                          <Text style={styles.plannedTime}>
+                            {formatTime(plannedTime)}
+                          </Text>
+                        )}
 
-                    {!isStart &&
+                        <Text style={styles.stopTime}>
+                          {formatActualTime(actualTime)}
+                        </Text>
+
+                        <Text style={[
+                          styles.delayText,
+                          delay === null
+                            ? styles.delayUnknown
+                            : delay === 0
+                              ? styles.delayOnTime
+                              : delay > 0
+                                ? styles.delayLate
+                                : styles.delayEarly,
+                        ]}>
+                          {delay === null
+                            ? 'Rzeczywisty'
+                            : delay === 0
+                              ? 'Punktualnie'
+                              : formatDelay(delay)}
+                        </Text>
+                      </>
+                    ) : (
+                      <Text style={styles.stopTime}>
+                        {formatTime(plannedTime)}
+                      </Text>
+                    )}
+
+                    {!showDeparture &&
                       !isEnd &&
-                      item.arrivalAt !==
-                        item.departureAt && (
+                      index < stops.length - 1 &&
+                      (item.arrivalAt !== item.departureAt ||
+                        item.actualDepartureAt !== null) && (
 
                         <Text style={styles.date}>
-                          Odj. {
-                            formatTime(item.departureAt)
-                          }
+                          Odj. {item.actualDepartureAt
+                            ? formatActualTime(item.actualDepartureAt)
+                            : formatTime(item.departureAt)}
                         </Text>
 
                     )}

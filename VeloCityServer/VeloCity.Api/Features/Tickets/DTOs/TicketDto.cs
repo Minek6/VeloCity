@@ -1,4 +1,5 @@
 using VeloCity.Api.Features.Tickets.Services;
+using VeloCity.Api.Models.Enums;
 
 namespace VeloCity.Api.Features.Tickets.DTOs;
 
@@ -23,10 +24,13 @@ public record TicketDto(
     string? LineNumber = null,
     TimeSpan? DepartureTime = null,
     TimeSpan? ArrivalTime = null,
+
     bool IsTripCancelled = false,
     decimal? RefundAmount = null,
-    DateTime? RefundedAt = null
+    DateTime? RefundedAt = null,
 
+    TripStatus? RealizationStatus = null,
+    DateTime? ActualDestinationArrivalAt = null
 )
 {
     public bool HasJourneyEnded
@@ -40,6 +44,24 @@ public record TicketDto(
                 !ArrivalTime.HasValue)
             {
                 return true;
+            }
+
+            if (IsTripCancelled ||
+                RealizationStatus == TripStatus.Completed ||
+                RealizationStatus == TripStatus.Cancelled)
+            {
+                return true;
+            }
+
+            if (ActualDestinationArrivalAt.HasValue)
+            {
+                return ActualDestinationArrivalAt.Value
+                    <= DateTime.UtcNow;
+            }
+
+            if (RealizationStatus == TripStatus.InProgress)
+            {
+                return false;
             }
 
             var arrivalAt =
@@ -56,6 +78,7 @@ public record TicketDto(
         HasJourneyEnded ||
         (ValidTo.HasValue &&
          ValidTo.Value <= DateTime.UtcNow);
-        
-    public bool IsRefunded => RefundedAt.HasValue;
+
+    public bool IsRefunded =>
+        RefundedAt.HasValue;
 }

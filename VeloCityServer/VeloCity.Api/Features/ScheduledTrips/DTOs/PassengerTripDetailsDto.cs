@@ -11,7 +11,8 @@ public record PassengerTripDetailsDto(
     DateOnly ServiceDate,
     bool IsComplete,
     List<PassengerTripStopDto> Stops,
-    RouteGeometryDto? Geometry
+    RouteGeometryDto? Geometry,
+    string TripStatus
 );
 
 public record PassengerTripStopDto(
@@ -24,5 +25,9 @@ public record PassengerTripStopDto(
     bool IsActive,
     DateTime ArrivalAt,
     DateTime DepartureAt,
-    bool CanBoard
+    bool CanBoard,
+    DateTime? ActualArrivalAt,
+    DateTime? ActualDepartureAt,
+    int? ArrivalDelayMinutes,
+    int? DepartureDelayMinutes
 );

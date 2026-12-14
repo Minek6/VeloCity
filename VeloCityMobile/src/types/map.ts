@@ -14,5 +14,6 @@ export interface StopArrivalDto {
   serviceDate: string;
   arrivalAt: string;
   arrivalTime: string;
-  minutesUntilArrival: number;
+  minutesUntilArrival: number | null;
+  isAtStop: boolean;
 }

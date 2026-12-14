@@ -9,5 +9,6 @@ public record StopArrivalDto(
     DateOnly ServiceDate,
     DateTime ArrivalAt,
     string ArrivalTime,
-    int MinutesUntilArrival
+    int? MinutesUntilArrival,
+    bool IsAtStop
 );

@@ -137,6 +137,7 @@ public class PurchaseTicketHandler(
 
                 select new
                 {
+                    StartId = start.Id,
                     start.PlannedDepartureTime,
                     end.PlannedArrivalTime
                 }
@@ -156,17 +157,26 @@ public class PurchaseTicketHandler(
                     "wybranego połączenia.");
             }
 
-            var departureAt = TicketJourneyTime.GetJourneyTime(
-                trip.Date,
-                validPairs[0].PlannedDepartureTime);
-
             var now = TicketJourneyTime.GetWarsawNow();
 
-            if (departureAt <= now)
+            var startId = validPairs[0].StartId;
+
+            var canBoard = await context.TripPlannedStopTimes
+                .AsNoTracking()
+                .Where(PassengerBoarding.CanBoardOn(
+                    trip.Date,
+                    now))
+                .AnyAsync(st =>
+                    st.Id == startId &&
+                    st.TripId == trip.Id,
+                    ct);
+
+            if (!canBoard)
             {
                 throw new ConflictException(
-                    "Nie można kupić biletu na kurs, " +
-                    "który już odjechał.");
+                    "Nie można kupić biletu. " +
+                    "Autobus odjechał z wybranego przystanku " +
+                    "lub wejście do pojazdu nie jest już dostępne.");
             }
         }
 

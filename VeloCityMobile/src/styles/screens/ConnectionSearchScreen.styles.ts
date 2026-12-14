@@ -145,4 +145,10 @@ export const styles = StyleSheet.create({
     color: '#DC2626',
     marginVertical: 10,
   },
+  departurePending: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#B45309',
+    marginTop: 4,
+  },
 });

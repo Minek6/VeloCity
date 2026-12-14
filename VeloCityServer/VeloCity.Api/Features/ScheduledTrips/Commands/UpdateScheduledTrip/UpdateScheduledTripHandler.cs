@@ -444,7 +444,9 @@ public class UpdateScheduledTripHandler(
             .Where(t =>
                 t.Id != realization.Id &&
                 t.IsActive &&
-                t.Status != TripStatus.Cancelled &&
+
+                (t.Status == TripStatus.Scheduled ||
+                t.Status == TripStatus.InProgress) &&
 
                 t.Date >= fromDate &&
                 t.Date <= toDate &&

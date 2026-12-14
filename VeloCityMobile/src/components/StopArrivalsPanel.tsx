@@ -212,15 +212,25 @@ export default function StopArrivalsPanel({
             <Text
               style={[
                 styles.minutes,
-                arrival.minutesUntilArrival <= 5 &&
-                  styles.arrivingSoon,
+
+                (
+                  arrival.isAtStop ||
+                  (
+                    arrival.minutesUntilArrival !== null &&
+                    arrival.minutesUntilArrival <= 5
+                  )
+                ) && styles.arrivingSoon,
               ]}>
 
-              {arrival.minutesUntilArrival === 0
+              {arrival.isAtStop
+                ? 'Na przystanku'
+                : arrival.minutesUntilArrival === null
+                  ? 'Brak prognozy'
+                  : arrival.minutesUntilArrival === 0
                     ? 'Teraz'
                     : arrival.minutesUntilArrival <= 60
-                        ? `${arrival.minutesUntilArrival} min`
-                        : arrival.arrivalTime}
+                      ? `${arrival.minutesUntilArrival} min`
+                      : arrival.arrivalTime}
 
             </Text>
 
@@ -232,7 +242,7 @@ export default function StopArrivalsPanel({
       <View style={styles.footer}>
 
         <Text style={styles.scheduleInfo}>
-          Według rozkładu jazdy
+          Rozkład i zarejestrowane zdarzenia
         </Text>
 
         <Pressable

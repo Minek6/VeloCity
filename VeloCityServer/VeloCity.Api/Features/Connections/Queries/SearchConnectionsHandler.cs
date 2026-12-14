@@ -2,8 +2,8 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using VeloCity.Api.Models.Data;
 using VeloCity.Api.Features.Connections.DTOs;
-using VeloCity.Api.Models.Enums;
 using VeloCity.Api.Features.Trips.Services;
+using VeloCity.Api.Features.Tickets.Services;
 
 namespace VeloCity.Api.Features.Connections
     .Queries.SearchConnections;
@@ -20,26 +20,29 @@ public class SearchConnectionsHandler(
     {
         var time = request.Time.ToTimeSpan();
 
-        // Kursy rozpoczynające się w wybranym dniu.
+        var now = TicketJourneyTime.GetWarsawNow();
+
         var currentDay = await SearchDayAsync(
             request,
             request.Date,
             time,
             TimeSpan.FromHours(24),
+            now,
             ct);
 
-        // Kursy z poprzedniego dnia,
-        // które przejeżdżają przez przystanek po północy.
         var previousDay = await SearchDayAsync(
             request,
             request.Date.AddDays(-1),
             TimeSpan.FromHours(24) + time,
             TimeSpan.FromHours(48),
+            now,
             ct);
 
         return currentDay
             .Concat(previousDay)
-            .OrderBy(c => c.DepartureAt)
+            .OrderBy(c => c.DepartureAt < now
+                ? now
+                : c.DepartureAt)
             .ThenBy(c => c.ArrivalAt)
             .ThenBy(c => c.ScheduledTripId)
             .Take(50)
@@ -51,11 +54,28 @@ public class SearchConnectionsHandler(
         DateOnly serviceDate,
         TimeSpan minDeparture,
         TimeSpan maxDeparture,
+        DateTime now,
         CancellationToken ct)
     {
+        var midnight = serviceDate.ToDateTime(
+            TimeOnly.MinValue);
+
+        var currentTime = now - midnight;
+
+        var includeOverdue =
+            currentTime >= minDeparture &&
+            currentTime < maxDeparture;
+
         var trips = context.Trips
             .AsNoTracking()
             .AvailableOn(serviceDate);
+
+        var boardableStopIds = context.TripPlannedStopTimes
+            .AsNoTracking()
+            .Where(PassengerBoarding.CanBoardOn(
+                serviceDate,
+                now))
+            .Select(st => st.Id);
 
         var query =
             from trip in trips
@@ -73,7 +93,16 @@ public class SearchConnectionsHandler(
 
                 start.Sequence < end.Sequence &&
 
-                start.PlannedDepartureTime >= minDeparture &&
+                boardableStopIds.Contains(start.Id) &&
+
+                (
+                    start.PlannedDepartureTime >= minDeparture ||
+
+                    (
+                        includeOverdue &&
+                        start.PlannedDepartureTime <= currentTime
+                    )
+                ) &&
 
                 start.PlannedDepartureTime < maxDeparture &&
 
@@ -81,7 +110,10 @@ public class SearchConnectionsHandler(
                     start.PlannedDepartureTime
 
             orderby
-                start.PlannedDepartureTime,
+                start.PlannedDepartureTime < currentTime
+                    ? currentTime
+                    : start.PlannedDepartureTime,
+
                 end.PlannedArrivalTime,
                 trip.ScheduledTripId
 
@@ -118,9 +150,6 @@ public class SearchConnectionsHandler(
             .Take(50)
             .ToListAsync(ct);
 
-        var midnight = serviceDate.ToDateTime(
-            TimeOnly.MinValue);
-
         return results.Select(c =>
         {
             var departureAt = midnight.Add(
@@ -147,7 +176,9 @@ public class SearchConnectionsHandler(
                 arrivalAt,
                 (c.ArrivalTime - c.DepartureTime)
                     .TotalMinutes,
-                serviceDate);
+                serviceDate,
+                departureAt <= now
+            );
 
         }).ToList();
     }

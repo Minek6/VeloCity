@@ -27,6 +27,8 @@ export type SelectedConnection = {
 
   durationMinutes: number;
   serviceDate: string;
+
+  departurePendingAfterPlan: boolean;
 };
 
 export type ConnectionSearchResponse = {
@@ -50,6 +52,12 @@ export interface PassengerTripStopDto {
   departureAt: string;
 
   canBoard: boolean;
+
+  actualArrivalAt: string | null;
+  actualDepartureAt: string | null;
+
+  arrivalDelayMinutes: number | null;
+  departureDelayMinutes: number | null;
 }
 
 export interface PassengerTripDetailsDto {
@@ -67,6 +75,8 @@ export interface PassengerTripDetailsDto {
   stops: PassengerTripStopDto[];
 
   geometry: RouteGeometryDto | null;
+
+  tripStatus: 'Scheduled' | 'InProgress';
 }
 
 export interface RouteGeometrySegmentDto {

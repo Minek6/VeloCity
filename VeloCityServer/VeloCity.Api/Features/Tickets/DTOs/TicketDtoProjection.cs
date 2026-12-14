@@ -149,7 +149,35 @@ public static class TicketDtoProjection
             context.TicketRefunds
                 .Where(r => r.TicketId == t.Id)
                 .Select(r => (DateTime?)r.RefundedAt)
-                .FirstOrDefault()
+                .FirstOrDefault(),
+
+            // RealizationStatus
+            context.Trips
+                .Where(trip =>
+                    trip.ScheduledTripId == t.ScheduledTripId &&
+                    trip.Date == t.ServiceDate)
+                .Select(trip => (TripStatus?)trip.Status)
+                .FirstOrDefault(),
+
+            // ActualDestinationArrivalAt
+            (
+                from pst in context.TripPlannedStopTimes
+
+                where
+                    pst.Trip.ScheduledTripId ==
+                        t.ScheduledTripId &&
+
+                    pst.Trip.Date == t.ServiceDate &&
+
+                    pst.RouteStop.StopId == t.EndStopId
+
+                orderby pst.Sequence descending
+
+                select pst.ActualStopTime == null
+                    ? (DateTime?)null
+                    : pst.ActualStopTime.ActualArrivalAt
+
+            ).FirstOrDefault()
         ));
     }
 }
