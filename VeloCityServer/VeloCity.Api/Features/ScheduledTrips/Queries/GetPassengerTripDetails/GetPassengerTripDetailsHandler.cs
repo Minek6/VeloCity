@@ -59,6 +59,14 @@ public class GetPassengerTripDetailsHandler(
 
         var now = TicketJourneyTime.GetWarsawNow();
 
+        var lastDelay =
+            TripForecastService.GetLastDelayMinutes(trip);
+
+        var forecastDelay =
+            TripForecastService.GetForecastDelayMinutes(
+                trip,
+                now);
+
         var boardableStopIds = await context.TripPlannedStopTimes
             .AsNoTracking()
             .Where(st => st.TripId == trip.Id)
@@ -111,7 +119,21 @@ public class GetPassengerTripDetailsHandler(
                 TripDelayCalculator.CalculateMinutes(
                     trip.Date,
                     st.PlannedDepartureTime,
-                    st.ActualStopTime?.ActualDepartureAt)
+                    st.ActualStopTime?.ActualDepartureAt),
+
+                index == 0
+                    ? null
+                    : TripForecastService.EstimateTime(
+                        arrivalAt,
+                        st.ActualStopTime?.ActualArrivalAt,
+                        forecastDelay),
+
+                index == stopTimes.Count - 1
+                    ? null
+                    : TripForecastService.EstimateTime(
+                        departureAt,
+                        st.ActualStopTime?.ActualDepartureAt,
+                        forecastDelay)
             );
 
         }).ToList();
@@ -144,7 +166,8 @@ public class GetPassengerTripDetailsHandler(
             true,
             stops,
             geometry,
-            trip.Status.ToString()
+            trip.Status.ToString(),
+            lastDelay
         );
     }
 }

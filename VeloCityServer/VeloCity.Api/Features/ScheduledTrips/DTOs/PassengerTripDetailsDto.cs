@@ -12,7 +12,8 @@ public record PassengerTripDetailsDto(
     bool IsComplete,
     List<PassengerTripStopDto> Stops,
     RouteGeometryDto? Geometry,
-    string TripStatus
+    string TripStatus,
+    int? LastRecordedDelayMinutes = null
 );
 
 public record PassengerTripStopDto(
@@ -29,5 +30,7 @@ public record PassengerTripStopDto(
     DateTime? ActualArrivalAt,
     DateTime? ActualDepartureAt,
     int? ArrivalDelayMinutes,
-    int? DepartureDelayMinutes
+    int? DepartureDelayMinutes,
+    DateTime? EstimatedArrivalAt = null,
+    DateTime? EstimatedDepartureAt = null
 );
