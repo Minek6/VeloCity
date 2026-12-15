@@ -58,6 +58,9 @@ export interface PassengerTripStopDto {
 
   arrivalDelayMinutes: number | null;
   departureDelayMinutes: number | null;
+
+  estimatedArrivalAt: string | null;
+  estimatedDepartureAt: string | null;
 }
 
 export interface PassengerTripDetailsDto {
@@ -77,6 +80,8 @@ export interface PassengerTripDetailsDto {
   geometry: RouteGeometryDto | null;
 
   tripStatus: 'Scheduled' | 'InProgress';
+
+  lastRecordedDelayMinutes: number | null;
 }
 
 export interface RouteGeometrySegmentDto {

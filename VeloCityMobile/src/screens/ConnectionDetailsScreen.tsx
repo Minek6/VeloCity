@@ -19,6 +19,8 @@ import type {
   NativeStackScreenProps,
 } from '@react-navigation/native-stack';
 
+import {useIsFocused} from '@react-navigation/native';
+
 import type {
   RootStackParamList,
 } from '../navigation/types';
@@ -70,6 +72,97 @@ function formatDate(value: string): string {
     .join('.');
 }
 
+type StopEventTimeProps = {
+  label: string;
+  plannedAt: string;
+  actualAt: string | null;
+  estimatedAt: string | null;
+  delayMinutes: number | null;
+  isInProgress: boolean;
+};
+
+function StopEventTime({
+  label,
+  plannedAt,
+  actualAt,
+  estimatedAt,
+  delayMinutes,
+  isInProgress,
+}: StopEventTimeProps) {
+
+  const planned = formatTime(plannedAt);
+
+  const actual = actualAt
+    ? formatActualTime(actualAt)
+    : null;
+
+  const estimated = estimatedAt
+    ? formatTime(estimatedAt)
+    : null;
+
+  const displayedTime =
+    actual ?? estimated ?? planned;
+
+  return (
+    <View style={styles.eventTime}>
+
+      <Text style={styles.eventLabel}>
+        {label}
+      </Text>
+
+      {displayedTime !== planned && (
+        <Text style={styles.plannedTime}>
+          {planned}
+        </Text>
+      )}
+
+      <Text style={[
+        styles.stopTime,
+        !actual && estimated &&
+          styles.estimatedTime,
+      ]}>
+        {displayedTime}
+      </Text>
+
+      {actual ? (
+        <Text style={[
+          styles.delayText,
+
+          delayMinutes === null
+            ? styles.delayUnknown
+            : delayMinutes === 0
+              ? styles.delayOnTime
+              : delayMinutes > 0
+                ? styles.delayLate
+                : styles.delayEarly,
+        ]}>
+          {delayMinutes === null
+            ? 'Rzeczywisty'
+            : delayMinutes === 0
+              ? 'Punktualnie'
+              : formatDelay(delayMinutes)}
+        </Text>
+
+      ) : estimated ? (
+
+        <Text style={styles.forecastLabel}>
+          Prognoza
+        </Text>
+
+      ) : (
+
+        <Text style={styles.eventLabel}>
+          {isInProgress
+            ? 'Plan – brak prognozy'
+            : 'Planowany'}
+        </Text>
+
+      )}
+
+    </View>
+  );
+}
+
 export default function ConnectionDetailsScreen({
   route,
   navigation,
@@ -93,18 +186,35 @@ export default function ConnectionDetailsScreen({
   const [showMap, setShowMap] = useState(false);
 
   const [retryCount, setRetryCount] = useState(0);
+  
+  const isFocused = useIsFocused();
 
   const isPassenger = useAuthStore(
     state => state.user?.role === 'Passenger',
   );
 
   useEffect(() => {
+    if (!isFocused) {
+      return;
+    }
+
     let active = true;
+    let busy = false;
+
+    setDetails(previous =>
+      previous?.scheduledTripId === scheduledTripId &&
+      previous?.serviceDate === serviceDate
+        ? previous
+        : null,
+    );
 
     const loadDetails = async () => {
+      if (busy || !active) {
+        return;
+      }
+
+      busy = true;
       setLoading(true);
-      setError(null);
-      setDetails(null);
 
       try {
         const result =
@@ -115,17 +225,19 @@ export default function ConnectionDetailsScreen({
 
         if (active) {
           setDetails(result);
+          setError(null);
         }
-
       } catch (err) {
         if (active) {
           setError(
             err instanceof Error
               ? err.message
-              : 'Nie udało się pobrać szczegółów.',
+              : 'Nie udało się odświeżyć szczegółów.',
           );
         }
       } finally {
+        busy = false;
+
         if (active) {
           setLoading(false);
         }
@@ -134,14 +246,20 @@ export default function ConnectionDetailsScreen({
 
     void loadDetails();
 
+    const interval = setInterval(() => {
+      void loadDetails();
+    }, 15000);
+
     return () => {
       active = false;
+      clearInterval(interval);
     };
 
   }, [
     scheduledTripId,
     serviceDate,
     retryCount,
+    isFocused,
   ]);
 
     const stops = details?.stops ?? [];
@@ -169,6 +287,11 @@ export default function ConnectionDetailsScreen({
 
   const canPurchase = Boolean(
     connection &&
+    isFocused &&
+    !loading &&
+    !error &&
+    details?.scheduledTripId === scheduledTripId &&
+    details?.serviceDate === serviceDate &&
     details?.isComplete &&
     journeyMatches &&
     stops[fromIndex]?.canBoard &&
@@ -184,7 +307,7 @@ export default function ConnectionDetailsScreen({
       style={styles.container}
       edges={['bottom', 'left', 'right']}>
 
-      {loading ? (
+      {loading && !details ? (
 
         <ActivityIndicator
           size="large"
@@ -192,7 +315,7 @@ export default function ConnectionDetailsScreen({
           style={styles.loader}
         />
 
-      ) : error ? (
+      ) : error && !details ? (
 
         <View style={styles.errorContainer}>
 
@@ -243,6 +366,62 @@ export default function ConnectionDetailsScreen({
                   }
                 </Text>
 
+                {details.tripStatus === 'InProgress' && (
+                  <View style={styles.liveStatus}>
+
+                    <Text style={styles.liveStatusTitle}>
+                      Realizacja w trakcie
+                    </Text>
+
+                    {details.lastRecordedDelayMinutes !== null && (
+                      <Text style={[
+                        styles.delayText,
+
+                        details.lastRecordedDelayMinutes > 0
+                          ? styles.delayLate
+                          : details.lastRecordedDelayMinutes < 0
+                            ? styles.delayEarly
+                            : styles.delayOnTime,
+                      ]}>
+                        {details.lastRecordedDelayMinutes === 0
+                          ? 'Ostatnie zdarzenie punktualnie'
+                          : `Ostatnie opóźnienie: ${
+                              formatDelay(
+                                details.lastRecordedDelayMinutes,
+                              )
+                            }`}
+                      </Text>
+                    )}
+
+                    <Text style={styles.date}>
+                      {loading
+                        ? 'Aktualizowanie danych...'
+                        : 'Odświeżanie co 15 sekund'}
+                    </Text>
+
+                  </View>
+                )}
+
+                {error && (
+                  <View style={styles.liveStatus}>
+                    <Text style={styles.warning}>
+                      Dane mogą być nieaktualne.
+                      {'\n'}
+                      {error}
+                    </Text>
+
+                    <Pressable
+                      disabled={loading}
+                      onPress={() =>
+                        setRetryCount(value => value + 1)
+                      }>
+                      <Text style={styles.link}>
+                        Odśwież ponownie
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+
                 {connection && (
                   <>
                     <Text style={styles.hours}>
@@ -250,6 +429,30 @@ export default function ConnectionDetailsScreen({
                       {' → '}
                       {connection.arrivalTime}
                     </Text>
+
+                    <Text style={styles.date}>
+                      Godziny według rozkładu
+                    </Text>
+
+                    {journeyMatches &&
+                      stops[fromIndex]?.estimatedDepartureAt &&
+                      stops[toIndex]?.estimatedArrivalAt && (
+
+                        <Text style={styles.journeyForecast}>
+                          Prognoza: {
+                            formatTime(
+                              stops[fromIndex].estimatedDepartureAt!,
+                            )
+                          }
+                          {' → '}
+                          {
+                            formatTime(
+                              stops[toIndex].estimatedArrivalAt!,
+                            )
+                          }
+                        </Text>
+
+                    )}
 
                     <Text style={styles.journey}>
                       {connection.fromStopName}
@@ -312,20 +515,23 @@ export default function ConnectionDetailsScreen({
                 index >= fromIndex &&
                 index <= toIndex;
 
-              const showDeparture =
-                isStart || index === 0;
+              const isFirstStop = index === 0;
 
-              const plannedTime = showDeparture
-                ? item.departureAt
-                : item.arrivalAt;
+              const isLastStop =
+                index === stops.length - 1;
 
-              const actualTime = showDeparture
-                ? item.actualDepartureAt
-                : item.actualArrivalAt;
+              const isServed = isFirstStop
+                ? item.actualDepartureAt !== null
+                : isLastStop
+                  ? item.actualArrivalAt !== null
+                  : item.actualArrivalAt !== null &&
+                    item.actualDepartureAt !== null;
 
-              const delay = showDeparture
-                ? item.departureDelayMinutes
-                : item.arrivalDelayMinutes;
+              const isAtStop =
+                !isFirstStop &&
+                !isLastStop &&
+                item.actualArrivalAt !== null &&
+                item.actualDepartureAt === null;
 
               return (
 
@@ -344,8 +550,13 @@ export default function ConnectionDetailsScreen({
 
                     <View style={[
                       styles.dot,
+
                       (isStart || isEnd) &&
                         styles.selectedDot,
+
+                      isServed && styles.servedDot,
+
+                      isAtStop && styles.currentStopDot,
                     ]}/>
 
                     {index < stops.length - 1 && (
@@ -368,6 +579,24 @@ export default function ConnectionDetailsScreen({
                     ]}>
                       {item.stopName}
                     </Text>
+
+                    {isServed && (
+                      <Text style={styles.servedLabel}>
+                        Obsłużony
+                      </Text>
+                    )}
+
+                    {isAtStop && (
+                      <Text style={styles.currentStopLabel}>
+                        Na przystanku
+                      </Text>
+                    )}
+
+                    {isLastStop && (
+                      <Text style={styles.date}>
+                        Przystanek końcowy
+                      </Text>
+                    )}
 
                     {isStart && (
                       <Text style={styles.stopLabel}>
@@ -400,53 +629,30 @@ export default function ConnectionDetailsScreen({
 
                   <View style={styles.timeColumn}>
 
-                    {actualTime ? (
-                      <>
-                        {delay !== null && delay !== 0 && (
-                          <Text style={styles.plannedTime}>
-                            {formatTime(plannedTime)}
-                          </Text>
-                        )}
-
-                        <Text style={styles.stopTime}>
-                          {formatActualTime(actualTime)}
-                        </Text>
-
-                        <Text style={[
-                          styles.delayText,
-                          delay === null
-                            ? styles.delayUnknown
-                            : delay === 0
-                              ? styles.delayOnTime
-                              : delay > 0
-                                ? styles.delayLate
-                                : styles.delayEarly,
-                        ]}>
-                          {delay === null
-                            ? 'Rzeczywisty'
-                            : delay === 0
-                              ? 'Punktualnie'
-                              : formatDelay(delay)}
-                        </Text>
-                      </>
-                    ) : (
-                      <Text style={styles.stopTime}>
-                        {formatTime(plannedTime)}
-                      </Text>
+                    {!isFirstStop && (
+                      <StopEventTime
+                        label="Przyjazd"
+                        plannedAt={item.arrivalAt}
+                        actualAt={item.actualArrivalAt}
+                        estimatedAt={item.estimatedArrivalAt}
+                        delayMinutes={item.arrivalDelayMinutes}
+                        isInProgress={
+                          details.tripStatus === 'InProgress'
+                        }
+                      />
                     )}
 
-                    {!showDeparture &&
-                      !isEnd &&
-                      index < stops.length - 1 &&
-                      (item.arrivalAt !== item.departureAt ||
-                        item.actualDepartureAt !== null) && (
-
-                        <Text style={styles.date}>
-                          Odj. {item.actualDepartureAt
-                            ? formatActualTime(item.actualDepartureAt)
-                            : formatTime(item.departureAt)}
-                        </Text>
-
+                    {!isLastStop && (
+                      <StopEventTime
+                        label="Odjazd"
+                        plannedAt={item.departureAt}
+                        actualAt={item.actualDepartureAt}
+                        estimatedAt={item.estimatedDepartureAt}
+                        delayMinutes={item.departureDelayMinutes}
+                        isInProgress={
+                          details.tripStatus === 'InProgress'
+                        }
+                      />
                     )}
 
                   </View>

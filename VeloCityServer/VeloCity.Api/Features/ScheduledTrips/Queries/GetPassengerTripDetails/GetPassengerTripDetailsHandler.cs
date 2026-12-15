@@ -63,9 +63,7 @@ public class GetPassengerTripDetailsHandler(
             TripForecastService.GetLastDelayMinutes(trip);
 
         var forecastDelay =
-            TripForecastService.GetForecastDelayMinutes(
-                trip,
-                now);
+            TripForecastService.GetForecastDelayMinutes(trip);
 
         var boardableStopIds = await context.TripPlannedStopTimes
             .AsNoTracking()
@@ -126,14 +124,16 @@ public class GetPassengerTripDetailsHandler(
                     : TripForecastService.EstimateTime(
                         arrivalAt,
                         st.ActualStopTime?.ActualArrivalAt,
-                        forecastDelay),
+                        forecastDelay,
+                        now),
 
                 index == stopTimes.Count - 1
                     ? null
                     : TripForecastService.EstimateTime(
                         departureAt,
                         st.ActualStopTime?.ActualDepartureAt,
-                        forecastDelay)
+                        forecastDelay,
+                        now)
             );
 
         }).ToList();

@@ -1,4 +1,3 @@
-using VeloCity.Api.Features.Tickets.Services;
 using VeloCity.Api.Models;
 using VeloCity.Api.Models.Enums;
 
@@ -38,16 +37,12 @@ public static class TripForecastService
         return null;
     }
 
-    public static int? GetForecastDelayMinutes(
-        Trip trip,
-        DateTime now)
+    public static int? GetForecastDelayMinutes(Trip trip)
     {
         var lastDelay = GetLastDelayMinutes(trip);
 
         if (!lastDelay.HasValue)
             return null;
-
-        var delay = Math.Max(0, lastDelay.Value);
 
         var nextAction = TripStopProgress.GetNextAction(
             trip.PlannedStopTimes);
@@ -55,29 +50,14 @@ public static class TripForecastService
         if (!nextAction.HasValue)
             return null;
 
-        var nextStop = trip.PlannedStopTimes.Single(
-            st => st.RouteStopId ==
-                nextAction.Value.RouteStopId);
-
-        var plannedTime =
-            nextAction.Value.Event == TripStopEvent.Arrival
-                ? nextStop.PlannedArrivalTime
-                : nextStop.PlannedDepartureTime;
-
-        var estimatedAt = TicketJourneyTime
-            .GetJourneyTime(trip.Date, plannedTime)
-            .AddMinutes(delay);
-
-        if (estimatedAt <= now)
-            return null;
-
-        return delay;
+        return lastDelay.Value;
     }
 
     public static DateTime? EstimateTime(
         DateTime plannedAt,
         DateTime? actualAt,
-        int? forecastDelayMinutes)
+        int? forecastDelayMinutes,
+        DateTime now)
     {
         if (actualAt.HasValue ||
             !forecastDelayMinutes.HasValue)
@@ -85,7 +65,14 @@ public static class TripForecastService
             return null;
         }
 
-        return plannedAt.AddMinutes(
+        var estimatedAt = plannedAt.AddMinutes(
             forecastDelayMinutes.Value);
+
+        if (estimatedAt <= now)
+        {
+            return null;
+        }
+
+        return estimatedAt;
     }
 }

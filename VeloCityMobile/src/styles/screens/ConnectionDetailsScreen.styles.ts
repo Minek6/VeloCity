@@ -187,4 +187,69 @@ export const styles = StyleSheet.create({
   delayUnknown: {
     color: '#64748B',
   },
+  liveStatus: {
+    backgroundColor: '#EFF6FF',
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 12,
+  },
+
+  liveStatusTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#346699',
+  },
+
+  eventTime: {
+    alignItems: 'flex-end',
+    marginVertical: 5,
+  },
+
+  eventLabel: {
+    fontSize: 11,
+    color: '#64748B',
+  },
+
+  estimatedTime: {
+    color: '#346699',
+  },
+
+  forecastLabel: {
+    fontSize: 11,
+    color: '#346699',
+  },
+
+  servedDot: {
+    backgroundColor: '#16A34A',
+    borderColor: '#16A34A',
+  },
+
+  currentStopDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#346699',
+    borderColor: '#BFDBFE',
+    borderWidth: 3,
+  },
+
+  servedLabel: {
+    fontSize: 12,
+    color: '#15803D',
+    marginTop: 3,
+  },
+
+  currentStopLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#346699',
+    marginTop: 3,
+  },
+
+  journeyForecast: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#346699',
+    marginTop: 8,
+  },
 });
