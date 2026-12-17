@@ -177,7 +177,24 @@ public static class TicketDtoProjection
                     ? (DateTime?)null
                     : pst.ActualStopTime.ActualArrivalAt
 
-            ).FirstOrDefault()
-        ));
+                ).FirstOrDefault(),
+
+                // CancellationReason
+                context.Trips
+                    .Where(trip =>
+                        t.ScheduledTripId.HasValue &&
+                        t.ServiceDate.HasValue &&
+                        trip.ScheduledTripId == t.ScheduledTripId &&
+                        trip.Date == t.ServiceDate &&
+                        trip.Status == TripStatus.Cancelled)
+                    .SelectMany(trip => trip.StatusHistory)
+                    .Where(history =>
+                        history.NewStatus == TripStatus.Cancelled)
+                    .OrderByDescending(history => history.ChangedAt)
+                    .ThenByDescending(history => history.Id)
+                    .Select(history => history.Reason)
+                    .FirstOrDefault()
+
+                ));
     }
 }

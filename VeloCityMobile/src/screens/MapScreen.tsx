@@ -2,10 +2,8 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
-  StyleSheet,
   Text,
   View,
-  Pressable,
 } from 'react-native';
 
 import {styles} from '../styles/screens/MapScreen.styles';

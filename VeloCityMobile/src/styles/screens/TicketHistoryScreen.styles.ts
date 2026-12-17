@@ -146,14 +146,32 @@ export const styles = StyleSheet.create({
   },
 
   cancelledContainer: {
-    backgroundColor: '#FEE2E2',
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 8,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 12,
+    padding: 14,
+    marginTop: 12,
+    marginBottom: 8,
   },
 
   cancelledText: {
-    color: '#B91C1C',
     fontSize: 14,
+    color: '#991B1B',
+    lineHeight: 20,
+  },
+  
+  cancelledTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#B91C1C',
+    marginBottom: 8,
+  },
+
+  cancelledReasonLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#991B1B',
+    marginBottom: 4,
   },
 });

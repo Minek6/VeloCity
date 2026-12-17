@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, Modal } from 'react-native';
+import { View, Modal } from 'react-native';
 import LottieView from 'lottie-react-native';
 import {styles} from '../styles/components/LoadingOverlay.styles';
 

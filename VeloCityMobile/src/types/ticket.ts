@@ -23,6 +23,7 @@ export interface TicketDto {
   isRefunded: boolean;
   refundAmount: number | null;
   refundedAt: string | null;
+  cancellationReason: string | null;
 }
 
 export interface TicketTypeDto {

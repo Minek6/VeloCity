@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
   FlatList,
   TouchableOpacity,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -240,6 +239,25 @@ const TicketHistoryScreen = () => {
 
         <TicketConnectionDetails ticket={item} />
 
+        {item.isTripCancelled && (
+          <View style={styles.cancelledContainer}>
+
+            <Text style={styles.cancelledTitle}>
+              Kurs został anulowany
+            </Text>
+
+            <Text style={styles.cancelledReasonLabel}>
+              Powód anulowania:
+            </Text>
+
+            <Text style={styles.cancelledText}>
+              {item.cancellationReason?.trim() ||
+                'Nie podano powodu anulowania.'}
+            </Text>
+
+          </View>
+        )}
+
         {item.isRefunded && (
           <View style={styles.refundContainer}>
 
@@ -259,14 +277,6 @@ const TicketHistoryScreen = () => {
               </Text>
             )}
 
-          </View>
-        )}
-
-        {item.isTripCancelled && !item.isRefunded && (
-          <View style={styles.cancelledContainer}>
-            <Text style={styles.cancelledText}>
-              Realizacja kursu została anulowana.
-            </Text>
           </View>
         )}
 

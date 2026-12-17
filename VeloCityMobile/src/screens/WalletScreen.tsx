@@ -1,6 +1,5 @@
 import React, { useState, useCallback } from 'react';
 import {
-  StyleSheet,
   View,
   Text,
   TextInput,

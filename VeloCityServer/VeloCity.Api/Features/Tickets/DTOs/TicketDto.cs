@@ -30,7 +30,8 @@ public record TicketDto(
     DateTime? RefundedAt = null,
 
     TripStatus? RealizationStatus = null,
-    DateTime? ActualDestinationArrivalAt = null
+    DateTime? ActualDestinationArrivalAt = null,
+    string? CancellationReason = null
 )
 {
     public bool HasJourneyEnded

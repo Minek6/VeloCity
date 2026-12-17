@@ -15,7 +15,6 @@ export type RootStackParamList = {
     connection?: SelectedConnection;
   } | undefined;
   TicketHistory: undefined;
-  ValidateTicket: {ticketId: number};
 
   ConnectionDetails: {
     scheduledTripId: number;
@@ -26,11 +25,4 @@ export type RootStackParamList = {
   DriverTripDetails: {
     tripId: number;
   };
-};
-
-export type MainTabParamList = {
-  Dashboard: { userName: string };
-  Routes: undefined;
-  Wallet: undefined;
-  Profile: undefined;
 };

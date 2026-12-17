@@ -1,5 +1,5 @@
 import React from 'react';
-import {View, Text, StyleSheet} from 'react-native';
+import {View, Text} from 'react-native';
 import type {TicketDto} from '../types/ticket';
 import {styles} from '../styles/components/TicketConnectionDetails.styles';
 

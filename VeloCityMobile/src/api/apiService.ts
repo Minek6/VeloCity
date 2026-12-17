@@ -7,18 +7,11 @@ import type {
   TopUpBalanceCommand,
   BalanceDto,
   PaymentDtoPaginatedList,
-  PaymentDto,
   TicketDto,
   TicketTypeDto,
   PurchaseTicketCommand,
-  ValidateTicketCommand,
   TicketDtoPaginatedList,
   Vehicle,
-  Line,
-  Stop,
-  LineDetailsDto, 
-  PaginatedList, 
-  TicketVerificationResponse,
   MapStopDto,
   VerifyQrResponse,
   ConnectionStop,
@@ -150,11 +143,6 @@ class ApiService {
     );
   }
 
-  async getPayment(id: number): Promise<PaymentDto> {
-    return await this.request<PaymentDto>(`/payments/${id}`, {
-      method: 'GET',
-    });
-  }
   // --- BILETY ---
   async getActiveTicket(): Promise<TicketDto[]> {
     return await this.request<TicketDto[]>('/tickets/my/active', {
@@ -180,18 +168,6 @@ class ApiService {
     });
   }
 
-  async verifyTicket(
-    ticketId: number,
-    vehicleId: number,
-  ): Promise<TicketVerificationResponse> {
-    return await this.request<TicketVerificationResponse>(
-      `/tickets/${ticketId}/verify?vehicleId=${vehicleId}`,
-      {
-        method: 'GET',
-      },
-    );
-  }
-
   async getTicketQr(ticketId: number): Promise<{ token: string }> {
     return await this.request<{ token: string }>(
       `/tickets/${ticketId}/qr`
@@ -214,30 +190,6 @@ async verifyTicketQr(token: string): Promise<VerifyQrResponse> {
   }
 
   // --- LINIE / PRZYSTANKI ---
-  async getLines(
-    pageNumber: number = 1,
-    pageSize: number = 10,
-    searchTerm?: string,
-    isDescending: boolean = false
-  ): Promise<PaginatedList<Line>> {
-    const params = new URLSearchParams({
-      pageNumber: pageNumber.toString(),
-      pageSize: pageSize.toString(),
-      isDescending: isDescending.toString(),
-      ...(searchTerm && { searchTerm })
-    });
-
-    return await this.request<PaginatedList<Line>>(`/lines?${params.toString()}`, { method: 'GET' });
-  }
-
-  async getLineDetail(id: number): Promise<LineDetailsDto> {
-    return await this.request<LineDetailsDto>(`/lines/${id}`, { method: 'GET' });
-  }
-
-  async getLineStops(id: number): Promise<Stop[]> {
-    return await this.request<Stop[]>(`/lines/${id}/stops`, { method: 'GET' });
-  }
-
   async getTicketHistory(pageNumber: number = 1, pageSize: number = 10): Promise<TicketDtoPaginatedList> {
     return await this.request<TicketDtoPaginatedList>(
       `/tickets/my/history?PageNumber=${pageNumber}&PageSize=${pageSize}`,

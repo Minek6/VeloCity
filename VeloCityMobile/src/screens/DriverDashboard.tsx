@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Alert, Pressable, Modal, ActivityIndicator, } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Alert, Modal, ActivityIndicator, } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import { useAuthStore } from '../store/useAuthStore';
 import {styles} from '../styles/screens/DriverDashboard.styles';
@@ -11,12 +11,9 @@ import DriverTripsPanel from '../components/DriverTripsPanel';
 
 const DriverDashboard = ({ navigation }: any) => {
   const { user } = useAuthStore();
-  const [isDriving, setIsDriving] = useState(false);
   const { hasPermission, requestPermission } = useCameraPermission();
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [selectedVehicleId, setSelectedVehicleId] = useState<number | null>(null);
-  const [vehicleDropdownOpen, setVehicleDropdownOpen] = useState(false);
 
   const isProcessingQr = useRef(false);
 
@@ -44,11 +41,6 @@ const DriverDashboard = ({ navigation }: any) => {
 
     fetchVehicles();
   }, []);
-
-    // Funkcja przełączająca stan kursu
-    const handleToggleRoute = () => {
-      setIsDriving(!isDriving);
-    };
 
   const handleVerifyTicket = async () => {
     try {
@@ -191,10 +183,6 @@ const DriverDashboard = ({ navigation }: any) => {
       }
     }
   };
-
-  const selectedVehicle = vehicles.find(
-    vehicle => vehicle.id === selectedVehicleId,
-  );
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
