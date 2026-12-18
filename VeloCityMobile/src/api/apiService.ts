@@ -161,11 +161,20 @@ class ApiService {
       body: JSON.stringify(command),
     });
   }
-  async validateTicket(ticketId: number, vehicleId: number): Promise<void> {
-    await this.request<void>(`/tickets/${ticketId}/validate`, {
-      method: 'PATCH',
-      body: JSON.stringify({ticketId, vehicleId}),
-    });
+  async validateTicket(
+    ticketId: number,
+    vehicleId: number | null = null,
+  ): Promise<void> {
+    await this.request<void>(
+      `/tickets/${ticketId}/validate`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ticketId,
+          vehicleId,
+        }),
+      },
+    );
   }
 
   async getTicketQr(ticketId: number): Promise<{ token: string }> {

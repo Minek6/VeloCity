@@ -252,19 +252,11 @@ const PassengerDashboard = ({ navigation }: PassengerDashboardProps) => {
     setShowVehiclePicker(true);
   };
 
-  const handleActivateTicket = async () => {
-    if (
-      selectedTicketId === null ||
-      selectedVehicleId === null
-    ) {
-      Alert.alert('Błąd', 'Wybierz pojazd.');
-      return;
-    }
-
+  const handleActivateTicket = async (
+    ticketId: number,
+    vehicleId: number | null = null,
+  ) => {
     if (isActivating) return;
-
-    const ticketId = selectedTicketId;
-    const vehicleId = selectedVehicleId;
 
     setIsActivating(true);
 
@@ -283,21 +275,52 @@ const PassengerDashboard = ({ navigation }: PassengerDashboardProps) => {
 
       Alert.alert(
         'Sukces',
-        'Bilet został aktywowany!'
+        'Bilet został aktywowany!',
       );
 
     } catch (error) {
       console.error('Błąd aktywacji biletu:', error);
 
       Alert.alert(
-        'Błąd',
+        'Błąd aktywacji',
         error instanceof Error
           ? error.message
-          : 'Nie udało się aktywować biletu.'
+          : 'Nie udało się aktywować biletu.',
       );
+
     } finally {
       setIsActivating(false);
     }
+  };
+
+  const handleActivationPress = (ticket: TicketDto) => {
+    if (isActivating) return;
+
+    if (ticket.scheduledTripId != null) {
+      Alert.alert(
+        'Aktywacja biletu',
+        'Czy chcesz aktywować bilet na wybrane połączenie? ' +
+        'Pojazd zostanie przypisany automatycznie.',
+        [
+          {
+            text: 'Anuluj',
+            style: 'cancel',
+          },
+          {
+            text: 'Aktywuj',
+            onPress: () => {
+              void handleActivateTicket(ticket.id);
+            },
+          },
+        ],
+      );
+
+      return;
+    }
+
+    setSelectedTicketId(ticket.id);
+    setSelectedVehicleId(null);
+    setShowVehiclePicker(true);
   };
 
   return (
@@ -391,10 +414,14 @@ const PassengerDashboard = ({ navigation }: PassengerDashboardProps) => {
                   </Text>
 
                   <TouchableOpacity
-                    style={styles.primaryButton}
-                    onPress={() => {
-                      openTicketActivation(ticket.id);
-                    }}
+                    style={[
+                      styles.primaryButton,
+                      isActivating && {opacity: 0.5},
+                    ]}
+                    disabled={isActivating}
+                    onPress={() => 
+                      handleActivationPress(ticket)
+                    }
                   >
                     <Text style={styles.buttonText}>
                       Aktywuj bilet
@@ -604,8 +631,26 @@ const PassengerDashboard = ({ navigation }: PassengerDashboardProps) => {
           styles.primaryButton,
           (selectedVehicleId === null || isActivating) && { opacity: 0.5 },
         ]}
-        disabled={selectedVehicleId === null || isActivating}
-        onPress={handleActivateTicket}
+        disabled={
+          selectedTicketId === null ||
+          selectedVehicleId === null ||
+          isActivating ||
+          loadingVehicles ||
+          vehiclesFailed
+        }
+        onPress={() => {
+          if (
+            selectedTicketId === null ||
+            selectedVehicleId === null
+          ) {
+            return;
+          }
+
+          void handleActivateTicket(
+            selectedTicketId,
+            selectedVehicleId,
+          );
+        }}
       >
         {isActivating ? (
           <ActivityIndicator color="#FFF" />

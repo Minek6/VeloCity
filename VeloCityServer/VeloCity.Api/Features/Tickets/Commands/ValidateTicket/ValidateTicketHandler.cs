@@ -1,4 +1,4 @@
-
+using VeloCity.Api.Models.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -57,7 +57,7 @@ public class ValidateTicketHandler(
             ?? throw new AppException(
                 "Unauthorized access.", 401);
 
-        if (request.TicketId <= 0 || request.VehicleId <= 0)
+        if (request.TicketId <= 0 || request.VehicleId is <= 0)
             throw new AppException(
                 "Invalid ticket or vehicle ID.", 400);
 
@@ -77,17 +77,12 @@ public class ValidateTicketHandler(
             throw new AppException(
                 "This ticket has already been validated.", 400);
 
-        var vehicleExists = await context.Vehicles
-            .AnyAsync(v =>
-                v.Id == request.VehicleId &&
-                v.IsActive, ct);
-
-        if (!vehicleExists)
-            throw new AppException(
-                "Invalid or inactive vehicle.", 400);
+        int vehicleId;
 
         if (ticket.ScheduledTripId.HasValue)
         {
+            // Bilet na konkretne połączenie.
+
             var ticketDetails = await context.Tickets
                 .AsNoTracking()
                 .Where(t => t.Id == ticket.Id)
@@ -97,7 +92,14 @@ public class ValidateTicketHandler(
             if (ticketDetails.IsTripCancelled)
             {
                 throw new ConflictException(
-                    "Nie można skasować biletu. Kurs został anulowany.");
+                    "Nie można skasować biletu. " +
+                    "Kurs został anulowany.");
+            }
+
+            if (ticketDetails.IsRefunded)
+            {
+                throw new ConflictException(
+                    "Środki za bilet zostały zwrócone.");
             }
 
             if (ticketDetails.IsExpired)
@@ -115,6 +117,61 @@ public class ValidateTicketHandler(
                 throw new AppException(
                     "Nie można jeszcze skasować tego biletu.", 400);
             }
+
+            var trip = await context.Trips
+                .AsNoTracking()
+                .SingleOrDefaultAsync(t =>
+                    t.ScheduledTripId == ticket.ScheduledTripId.Value &&
+                    t.Date == ticket.ServiceDate.Value,
+                    ct);
+
+            if (trip is null)
+            {
+                throw new ConflictException(
+                    "Nie znaleziono realizacji kursu.");
+            }
+
+            if (!trip.IsActive ||
+                trip.Status != TripStatus.InProgress ||
+                !trip.ActualStartAt.HasValue)
+            {
+                throw new ConflictException(
+                    "Bilet można aktywować po rozpoczęciu kursu.");
+            }
+
+            vehicleId = trip.VehicleId;
+
+            if (request.VehicleId.HasValue &&
+                request.VehicleId.Value != vehicleId)
+            {
+                throw new ConflictException(
+                    "Wybrany pojazd nie realizuje tego kursu.");
+            }
+        }
+        else
+        {
+            // Bilet bez przypisanego połączenia.
+
+            if (!request.VehicleId.HasValue)
+            {
+                throw new AppException(
+                    "Wybierz pojazd, w którym chcesz aktywować bilet.",
+                    400);
+            }
+
+            vehicleId = request.VehicleId.Value;
+        }
+
+        var vehicleExists = await context.Vehicles
+            .AnyAsync(v =>
+                v.Id == vehicleId &&
+                v.IsActive,
+                ct);
+
+        if (!vehicleExists)
+        {
+            throw new AppException(
+                "Pojazd nie istnieje lub jest nieaktywny.", 400);
         }
 
         var now = DateTime.UtcNow;
@@ -157,7 +214,7 @@ public class ValidateTicketHandler(
                 .SetProperty(t => t.IsValidated, true)
                 .SetProperty(
                     t => t.VehicleId,
-                    (int?)request.VehicleId)
+                    (int?)vehicleId)
                 .SetProperty(t => t.ValidFrom, (DateTime?)now)
                 .SetProperty(t => t.ValidTo, validTo),
                 ct);
